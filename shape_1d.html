@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -110,7 +110,7 @@
       <!-- Element picker -->
       <div class="dropdown" id="elemWrap">
         <label>Element</label>
-        <button class="drop-btn" id="elemBtn"><span id="elemLabel">1D2N — Linear (P1)</span><span>&#9662;</span></button>
+        <button class="drop-btn" id="elemBtn"><span id="elemLabel">1D2N - Linear (P1)</span><span>&#9662;</span></button>
         <div class="drop-list" id="elemList"></div>
       </div>
       <div id="preview">
@@ -120,19 +120,19 @@
 
       <!-- Reference controls -->
       <fieldset class="ref-only">
-        <legend>Reference &mdash; shape functions <span class="node-symbol">&varphi;<sub>i</sub></span>(&xi;)</legend>
+        <legend>Shape functions <span class="node-symbol">&varphi;<sub>i</sub></span>(&xi;)</legend>
         <div id="phiChecksRef" class="grid"></div>
       </fieldset>
       <fieldset class="ref-only">
-        <legend>Reference &mdash; nodal values v<sub>i</sub></legend>
+        <legend>Nodal values v<sub>i</sub></legend>
         <div id="uSlidersRef" class="grid"></div>
       </fieldset>
       <fieldset class="ref-only">
-        <legend>Reference &mdash; scaled shape functions <span class="node-symbol">&varphi;<sub>i</sub></span>&nbsp;&middot;&nbsp;<span class="node-symbol">v<sub>i</sub></span> <span class="mini">(dotted)</span></legend>
+        <legend>Scaled shape functions <span class="node-symbol">&varphi;<sub>i</sub></span>&nbsp;&middot;&nbsp;<span class="node-symbol">v<sub>i</sub></span> <span class="mini">(dotted)</span></legend>
         <div id="scaledChecksRef" class="grid"></div>
       </fieldset>
       <fieldset class="ref-only">
-        <legend>Reference &mdash; sums</legend>
+        <legend>Sums</legend>
         <label class="slim"><span class="chip" style="background:var(--sumphi)"></span>
           <input type="checkbox" id="sumPhiRef">
           <span class="node-symbol">Partition of unity: &Sigma; &varphi;<sub>i</sub></span></label>
@@ -176,14 +176,14 @@
   <!-- RIGHT: plots -->
   <main class="grid" style="gap:14px">
     <section class="card ref-only">
-      <div class="head"><h3>Reference element &mdash; &xi;&in;[-1,1] (<span class="node-symbol">&varphi;<sub>i</sub></span>, <span class="node-symbol">&varphi;<sub>i</sub></span>&nbsp;&middot;&nbsp;<span class="node-symbol">v<sub>i</sub></span>, <span class="node-symbol">&Sigma;&varphi;<sub>i</sub></span>, v)</h3><div class="mini">Nodes: A,B(,C)</div></div>
+      <div class="head"><h3>Reference element &mdash; &xi;&in;[-1,1] (<span class="node-symbol">&varphi;<sub>i</sub></span>, <span class="node-symbol">&varphi;<sub>i</sub></span>&nbsp;&middot;&nbsp;<span class="node-symbol">v<sub>i</sub></span>, <span class="node-symbol">&Sigma;&varphi;<sub>i</sub></span>, u)</h3><div class="mini">Nodes: A,B(,C)</div></div>
       <div class="body">
         <canvas id="refCanvas" width="1400" height="360"></canvas>
         <div id="legRef" class="legend"></div>
       </div>
     </section>
     <section class="card mesh-only">
-      <div class="head"><h3>Uniform mesh — x&in;[-1,1] with N<sub>E</sub> elements</h3><div class="mini">Shows node & element IDs, ticks & labels</div></div>
+      <div class="head"><h3>Uniform mesh � x&in;[-1,1] with N<sub>E</sub> elements</h3><div class="mini">Shows node & element IDs, ticks & labels</div></div>
       <div class="body">
         <canvas id="meshCanvas" width="1400" height="360"></canvas>
         <div id="legMesh" class="legend"></div>
@@ -207,7 +207,7 @@ const phiDotVLabel=label=>`${phiLabel(label)}&nbsp;&middot;&nbsp;${vLabel(label)
 const vIndexLabel=i=>`<span class="node-symbol">v${nodeSub(i)}</span>`;
 
 /* ---------- State ---------- */
-const ELEMENTS=[{value:'1D2N',label:'1D2N — Linear (P1)'},{value:'1D3N',label:'1D3N — Quadratic (P2)'}];
+const ELEMENTS=[{value:'1D2N',label:'1D2N - Linear (P1)'},{value:'1D3N',label:'1D3N - Quadratic (P2)'}];
 const S={elem:'1D2N', p:1, uRef:[], showPhiRef:[], showScaledRef:[], sumPhiRef:false, interpRef:false, NE:4, uMesh:[], meshShowPhi:false, meshShowScaled:false, meshSumPhi:false, meshInterp:false};
 
 /* ---------- DOM ---------- */
@@ -359,8 +359,8 @@ function addLegend(container,items){ container.innerHTML=''; items.forEach(([col
 /* reference sampling */
 function sampleRef(){ const Nf=Nfunc1D(S.elem); const m=800; const xi=Array.from({length:m},(_,i)=>-1 + 2*i/(m-1)); const Phi = Array.from({length:nNodes1D(S.elem)},()=>new Float64Array(m)); for(let k=0;k<m;k++){ const N = Nf(xi[k]); for(let i=0;i<N.length;i++) Phi[i][k]=N[i]; } return {xi,Phi}; }
 
-/* axis drawer – keep labels inside the canvas using pixel offsets */
-function drawAxes1D(ctx,X,Y,xmin,xmax,ymin,ymax,tickXVals,nodeXi,nodeLabels,axisLabelX,axisLabelY='η',drawYAxis=true,tickYVals=[]){
+/* axis drawer keep labels inside the canvas using pixel offsets */
+function drawAxes1D(ctx,X,Y,xmin,xmax,ymin,ymax,tickXVals,nodeXi,nodeLabels,axisLabelX,axisLabelY='u',drawYAxis=true,tickYVals=[]){
     const range=ymax-ymin;
     const pxBelow=14;            // pixel padding for tick numbers below the axis
   const pxNode=14;             // node labels above axis
@@ -471,7 +471,7 @@ function drawRef(){
   const sc  = { X: x => sc0.X(x) + padPx, Y: sc0.Y };
 
   drawAxes1D(ctx, sc.X, sc.Y, xMin, xMax, ymin, ymax,
-        [-1,-0.5,0,0.5,1], nodeRefs1D(S.elem), nodeLabels1D(S.elem),'ξ','η',true,[-1,-0.5,0,0.5,1]);
+        [-1,-0.5,0,0.5,1], nodeRefs1D(S.elem), nodeLabels1D(S.elem),'ξ','u',true,[-1,-0.5,0,0.5,1]);
 
 
   // f? with area
@@ -483,7 +483,7 @@ function drawRef(){
       drawCurve(ctx,sc.X,sc.Y,xi,Phi[i],c,2.2);
     }
   }
-  // scaled f?·v? (dashed)
+  // scaled f?�v? (dashed)
   if(S.showScaledRef.some(Boolean)){
     ctx.save();
     ctx.setLineDash([6,4]);
@@ -560,7 +560,7 @@ function drawMesh(){
     }
   }
 
-  // f? — with filled area (NEW)
+  // f? � with filled area (NEW)
   legMesh.innerHTML='';
   if(S.meshShowPhi){
     for(let i=0;i<Phi.length;i++){
@@ -571,7 +571,7 @@ function drawMesh(){
     }
   }
 
-  // f?·u?
+  // f?�u?
   if(S.meshShowScaled){
     for(let i=0;i<Phi.length;i++){
       const c=viridis(i/(Phi.length-1||1),0.9);

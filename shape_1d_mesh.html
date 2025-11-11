@@ -110,7 +110,7 @@
       <!-- Element picker -->
       <div class="dropdown" id="elemWrap">
         <label>Element</label>
-        <button class="drop-btn" id="elemBtn"><span id="elemLabel">1D2N — Linear (P1)</span><span>&#9662;</span></button>
+        <button class="drop-btn" id="elemBtn"><span id="elemLabel">1D2N - Linear (P1)</span><span>&#9662;</span></button>
         <div class="drop-list" id="elemList"></div>
       </div>
       <div id="preview">
@@ -145,13 +145,13 @@
 
       <!-- Mesh controls -->
       <fieldset class="mesh-only">
-        <legend>Mesh &mdash; settings</legend>
-        <label># elements (N<sub>E</sub>)</label>
+        <legend>Settings</legend>
+        <label>Number of elements (N<sub>E</sub>)</label>
         <input id="meshNE" type="range" min="1" max="10" step="1" value="4" />
         <div class="mini">N<sub>E</sub> = <span id="labNE">4</span> &nbsp; | &nbsp; p = <span id="labP">1</span> &nbsp; | &nbsp; nodes = <span id="labNN">5</span></div>
       </fieldset>
       <fieldset class="mesh-only">
-        <legend>Mesh &mdash; show</legend>
+        <legend>Show</legend>
         <label class="slim"><input type="checkbox" id="meshShowPhi"> All <span class="node-symbol">&varphi;<sub>i</sub>(x)</span></label>
         <label class="slim"><input type="checkbox" id="meshShowScaled"> All <span class="node-symbol">&varphi;<sub>i</sub>(x)</span>&nbsp;&middot;&nbsp;<span class="node-symbol">v<sub>i</sub></span> <span class="mini">(dotted)</span></label>
         <label class="slim"><span class="chip" style="background:var(--sumphi)"></span><input type="checkbox" id="meshSumPhi">
@@ -162,7 +162,7 @@
           <span class="node-symbol">v<sub>i</sub></span></label>
       </fieldset>
       <fieldset class="mesh-only">
-        <legend>Mesh &mdash; nodal values v<sub>i</sub></legend>
+        <legend>Nodal values v<sub>i</sub></legend>
         <div id="uSlidersMesh" class="grid"></div>
       </fieldset>
 
@@ -207,7 +207,7 @@ const phiDotVLabel=label=>`${phiLabel(label)}&nbsp;&middot;&nbsp;${vLabel(label)
 const vIndexLabel=i=>`<span class="node-symbol">v${nodeSub(i)}</span>`;
 
 /* ---------- State ---------- */
-const ELEMENTS=[{value:'1D2N',label:'1D2N — Linear (P1)'},{value:'1D3N',label:'1D3N — Quadratic (P2)'}];
+const ELEMENTS=[{value:'1D2N',label:'1D2N - Linear (P1)'},{value:'1D3N',label:'1D3N - Quadratic (P2)'}];
 const S={elem:'1D2N', p:1, uRef:[], showPhiRef:[], showScaledRef:[], sumPhiRef:false, interpRef:false, NE:4, uMesh:[], meshShowPhi:false, meshShowScaled:false, meshSumPhi:false, meshInterp:false};
 
 /* ---------- DOM ---------- */
@@ -385,7 +385,7 @@ function addLegend(container,items){ container.innerHTML=''; items.forEach(([col
 function sampleRef(){ const Nf=Nfunc1D(S.elem); const m=800; const xi=Array.from({length:m},(_,i)=>-1 + 2*i/(m-1)); const Phi = Array.from({length:nNodes1D(S.elem)},()=>new Float64Array(m)); for(let k=0;k<m;k++){ const N = Nf(xi[k]); for(let i=0;i<N.length;i++) Phi[i][k]=N[i]; } return {xi,Phi}; }
 
 /* axis drawer – keep labels inside the canvas using pixel offsets */
-function drawAxes1D(ctx,X,Y,xmin,xmax,ymin,ymax,tickXVals,nodeXi,nodeLabels,axisLabelX,axisLabelY='η',drawYAxis=true,tickYVals=[]){
+function drawAxes1D(ctx,X,Y,xmin,xmax,ymin,ymax,tickXVals,nodeXi,nodeLabels,axisLabelX,axisLabelY='u',drawYAxis=true,tickYVals=[]){
     const range=ymax-ymin;
     const pxBelow=14;            // pixel padding for tick numbers below the axis
   const pxNode=14;             // node labels above axis
@@ -506,7 +506,7 @@ function drawRef(){
   const sc  = { X: x => sc0.X(x) + padPx, Y: sc0.Y };
 
   drawAxes1D(ctx, sc.X, sc.Y, xMin, xMax, ymin, ymax,
-        [-1,-0.5,0,0.5,1], nodeRefs1D(S.elem), nodeLabels1D(S.elem),'ξ','η',true,[-1,-0.5,0,0.5,1]);
+        [-1,-0.5,0,0.5,1], nodeRefs1D(S.elem), nodeLabels1D(S.elem),'ξ','u',true,[-1,-0.5,0,0.5,1]);
 
 
   // f? with area
@@ -585,7 +585,28 @@ function drawMesh(){
   const nodeXi     = Array.from({length: nodeCount}, (_,i)=> nodeCount===1 ? 0 : i/(nodeCount-1));
   const nodeLabels = Array.from({length: nodeCount}, (_,i)=> String(i));
 
-  drawAxes1D(ctx, sc.X, sc.Y, 0, 1, ymin, ymax, tickXs, nodeXi, nodeLabels,'x', 'y', true, [-1,-0.5,0,0.5,1]);
+  drawAxes1D(ctx, sc.X, sc.Y, 0, 1, ymin, ymax, tickXs, nodeXi, nodeLabels,'x', 'u', false, [-1,-0.5,0,0.5,1]);
+
+  const midX = 0.5;
+  const midPix = sc.X(midX);
+  ctx.strokeStyle='rgba(0,0,0,0.25)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(midPix, sc.Y(ymin)); ctx.lineTo(midPix, sc.Y(ymax)); ctx.stroke();
+
+  const yTicks=[-1,-0.5,0,0.5,1];
+  ctx.strokeStyle='#c7d6ea';
+  yTicks.forEach(v=>{
+    if(v<ymin || v>ymax) return;
+    const y=sc.Y(v);
+    ctx.beginPath(); ctx.moveTo(midPix-8,y); ctx.lineTo(midPix+8,y); ctx.stroke();
+    ctx.fillStyle='#0e1a2b'; ctx.font='12px Inter, system-ui'; ctx.textAlign='right';
+    ctx.fillText((Math.abs(v)<1e-9?0:v).toFixed(1), midPix-10, y+4);
+  });
+  ctx.save();
+  ctx.translate(midPix-28, sc.Y((ymin+ymax)/2));
+  ctx.rotate(-Math.PI/2);
+  ctx.fillStyle='#0e1a2b'; ctx.font='12px Inter, system-ui'; ctx.textAlign='center';
+  ctx.fillText('u',0,0);
+  ctx.restore();
 
   // element boundaries + IDs
   ctx.strokeStyle='#9db6d6'; ctx.lineWidth=1;

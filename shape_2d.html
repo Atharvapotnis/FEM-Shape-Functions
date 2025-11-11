@@ -159,7 +159,7 @@ padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(
       </fieldset>
       <fieldset>
         <legend>Reference</legend>
-        <label class="toggle"><input type="checkbox" id="showRef" checked> Reference element <span class="node-symbol">(v<sub>i</sub> = 0)</span></label>
+        <label class="toggle"><input type="checkbox" id="showRef" checked> Reference element <span class="node-symbol">(u = 0)</span></label>
       </fieldset>
       <div id="legendRow">
         <button id="snapBtn" class="btn">Export PNG</button>
@@ -168,7 +168,7 @@ padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(
     </div>
   </aside>
   <main class="card">
-    <div class="head"><h3>3D View &mdash; Multiple Overlays (&varphi;<sub>i</sub>, &varphi;<sub>i</sub>&nbsp;&middot;&nbsp;v<sub>i</sub> [wire], &Sigma;&varphi;<sub>i</sub>, v, ref)</h3></div>
+    <div class="head"><h3>Reference element &mdash; (&varphi;<sub>i</sub>, &varphi;<sub>i</sub>&nbsp;&middot;&nbsp;v<sub>i</sub>, &Sigma;&varphi;<sub>i</sub>, u) <br> Quad:  &xi;&in;[-1,1], &eta;&in;[-1,1]  and Tri:  &xi;&in;[0,1], &eta;&in;[0,1]  </h3></div>
     <div class="body" id="threeHost"></div>
   </main>
 </div>
@@ -238,22 +238,22 @@ window.addEventListener('resize',resize);
 function N_quad4(xi,eta){
   return [
     0.25*(1-xi)*(1-eta), // A (-1,-1)
-    0.25*(1-xi)*(1+eta), // B (-1, 1)
+    0.25*(1+xi)*(1-eta), // B ( 1,-1)
     0.25*(1+xi)*(1+eta), // C ( 1, 1)
-    0.25*(1+xi)*(1-eta)  // D ( 1,-1)
+    0.25*(1-xi)*(1+eta)  // D (-1, 1)
   ];
 }
 function N_quad8(xi,eta){
   const xi2=xi*xi, eta2=eta*eta;
   return [
-    0.25*(1-xi)*(1-eta)*(-xi-eta-1),
-    0.25*(1-xi)*(1+eta)*(-xi+eta-1),
-    0.25*(1+xi)*(1+eta)*( xi+eta-1),
-    0.25*(1+xi)*(1-eta)*( xi-eta-1),
-    0.5*(1-xi)*(1-eta2),
-    0.5*(1-xi2)*(1+eta),
-    0.5*(1+xi)*(1-eta2),
-    0.5*(1-xi2)*(1-eta)
+    0.25*(1-xi)*(1-eta)*(-xi-eta-1), // (-1,-1)
+    0.25*(1+xi)*(1-eta)*( xi-eta-1), // ( 1,-1)
+    0.25*(1+xi)*(1+eta)*( xi+eta-1), // ( 1, 1)
+    0.25*(1-xi)*(1+eta)*(-xi+eta-1), // (-1, 1)
+    0.5*(1-xi2)*(1-eta),             // ( 0,-1)
+    0.5*(1+xi)*(1-eta2),             // ( 1, 0)
+    0.5*(1-xi2)*(1+eta),             // ( 0, 1)
+    0.5*(1-xi)*(1-eta2)              // (-1, 0)
   ];
 }
 function L2_1D(xi){ return [0.5*xi*(xi-1), 1-xi*xi, 0.5*xi*(xi+1)]; }
@@ -261,39 +261,30 @@ function N_quad9(xi,eta){
   const lx=L2_1D(xi), ly=L2_1D(eta);
   return [
     lx[0]*ly[0], // A (-1,-1)
-    lx[0]*ly[2], // B (-1, 1)
+    lx[2]*ly[0], // B ( 1,-1)
     lx[2]*ly[2], // C ( 1, 1)
-    lx[2]*ly[0], // D ( 1,-1)
-    lx[0]*ly[1], // E (-1, 0)
-    lx[1]*ly[2], // F ( 0, 1)
-    lx[2]*ly[1], // G ( 1, 0)
-    lx[1]*ly[0], // H ( 0,-1)
+    lx[0]*ly[2], // D (-1, 1)
+    lx[1]*ly[0], // E ( 0,-1)
+    lx[2]*ly[1], // F ( 1, 0)
+    lx[1]*ly[2], // G ( 0, 1)
+    lx[0]*ly[1], // H (-1, 0)
     lx[1]*ly[1]  // I ( 0, 0)
   ];
 }
-function N_tri3(xi,eta){
-  const L1=1-xi-eta, L2=xi, L3=eta;
-  return [L1, L3, L2];
-}
-function N_tri6(xi,eta){
-  const L1=1-xi-eta, L2=xi, L3=eta;
-  return [
-    L1*(2*L1-1),
-    L3*(2*L3-1),
-    L2*(2*L2-1),
-    4*L1*L3,
-    4*L3*L2,
-    4*L2*L1
-  ];
-}
+function N_tri3(xi,eta){ const L1=1-xi-eta, L2=xi, L3=eta; return [L1,L2,L3]; }
+function N_tri6(xi,eta){ const L1=1-xi-eta, L2=xi, L3=eta; return [ L1*(2*L1-1), L2*(2*L2-1), L3*(2*L3-1), 4*L1*L2, 4*L2*L3, 4*L3*L1 ]; }
 function nNodesOf(elem){ return elem==='Quad4'?4: elem==='Quad8'?8: elem==='Quad9'?9: elem==='Tri3'?3:6; }
 function NfuncOf(elem){ return elem==='Quad4'?N_quad4: elem==='Quad8'?N_quad8: elem==='Quad9'?N_quad9: elem==='Tri3'?N_tri3: N_tri6; }
 function nodeRefs(elem){
-  if(elem==='Quad4') return [[-1,-1],[-1, 1],[ 1, 1],[ 1,-1]];
-  if(elem==='Quad8') return [[-1,-1],[-1, 1],[ 1, 1],[ 1,-1],[-1,0],[0,1],[1,0],[0,-1]];
-  if(elem==='Quad9') return [[-1,-1],[-1, 1],[ 1, 1],[ 1,-1],[-1,0],[0,1],[1,0],[0,-1],[0,0]];
-  if(elem==='Tri3') return [[0,0],[0,1],[1,0]];
-  return [[0,0],[0,1],[1,0],[0,0.5],[0.5,0.5],[0.5,0]]; // Tri6
+  if(elem==='Quad4') return [[-1,-1],[ 1,-1],[ 1, 1],[-1, 1]];
+  if(elem==='Quad8') return [[-1,-1],[ 1,-1],[ 1, 1],[-1, 1],[0,-1],[1,0],[0,1],[-1,0]];
+  if(elem==='Quad9') return [[-1,-1],[ 1,-1],[ 1, 1],[-1, 1],[0,-1],[1,0],[0,1],[-1,0],[0,0]];
+  if(elem==='Tri3') return [[0,0],[1,0],[0,1]];
+  return [[0,0],[1,0],[0,1],[0.5,0],[0.5,0.5],[0,0.5]]; // Tri6
+}
+
+function labelOrder(elem,n){
+  return Array.from({length:n},(_,i)=>i);
 }
 /* ---------- UI builders ---------- */
 function buildDropdown(){
@@ -401,11 +392,13 @@ function labelSprite(text){
 function addNodeLabels(){
   clearLabels();
   const pts=nodeRefs(S.elem);
-  for(let i=0;i<pts.length;i++){
-    const [xi,eta]=pts[i];
+  const order=labelOrder(S.elem, pts.length);
+  for(let pos=0; pos<order.length; pos++){
+    const labelIndex = order[pos];
+    const [xi,eta]=pts[labelIndex];
     const X = S.elem.startsWith('Tri') ? (xi*2-1) : xi;
-    const Z = S.elem.startsWith('Tri') ? (eta*2-1) : eta;
-    const spr=labelSprite(letter(i));
+    const Z = S.elem.startsWith('Tri') ? -(eta*2-1) : -eta;
+    const spr=labelSprite(letter(labelIndex));
     spr.position.set(X, 0.02, Z);
     labelsGroup.add(spr);
   }
@@ -413,7 +406,7 @@ function addNodeLabels(){
 function buildQuadMeshes(Nfunc){
   const nx=50, ny=50;
   const nNodes = nNodesOf(S.elem);
-  const XZ = (xi,eta)=>({X:xi, Z:eta});
+  const XZ = (xi,eta)=>({X:xi, Z:-eta});
   function createMesh(heightFromN, mat){
     const geom=new THREE.BufferGeometry();
     const pos=[], idx=[];
@@ -463,7 +456,7 @@ function buildTriMeshes(Nfunc){
         const xi = i/n, eta = j/n;
         const N = Nfunc(xi,eta);
         const X = xi*2-1;      
-        const Z = eta*2-1;
+        const Z = -(eta*2-1);
         const h = heightFromN(N);
         pos[3*k  ]=X; pos[3*k+1]=h; pos[3*k+2]=Z;
       }
@@ -514,6 +507,7 @@ function rebuildAxes(){
   clearAxes(); if(!S.showAxes) return;
   // Helper to map [0,1] -> [-1,1] for the tri reference
   const t2X = t => t*2 - 1;
+  const t2Z = t => -(t*2 - 1);
   if(!S.elem.startsWith('Tri')){
     // ---- QUADS: keep your current square grid and ticks (-1..1) ----
     const grid=new THREE.GridHelper(2, 8, 0x9db6d6, 0xc7d6ea);
@@ -534,20 +528,20 @@ function rebuildAxes(){
       const labX=tickSprite((Math.abs(t)<1e-6?0:t).toFixed(1)); labX.position.set(t,0.02, -0.09); axesGroup.add(labX);
       // z ticks (along x)
       const g2=new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(-tick,0,t), new THREE.Vector3(tick,0,t)
+        new THREE.Vector3(-tick,0,-t), new THREE.Vector3(tick,0,-t)
       ]);
       axesGroup.add(new THREE.Line(g2, new THREE.LineBasicMaterial({color:0x63728a})));
-      const labZ=tickSprite((Math.abs(t)<1e-6?0:t).toFixed(1)); labZ.position.set( -0.09,0.02, t); axesGroup.add(labZ);
+      const labZ=tickSprite((Math.abs(t)<1e-6?0:t).toFixed(1)); labZ.position.set( -0.09,0.02, -t); axesGroup.add(labZ);
     }
     const xL=labelSprite('\u03BE'); xL.scale.set(0.32,0.16,1); xL.position.set(1.06,0.02,0); axesGroup.add(xL);
-    const zL=labelSprite('\u03B7'); zL.scale.set(0.32,0.16,1); zL.position.set(0,0.02,1.06); axesGroup.add(zL);
+    const zL=labelSprite('\u03B7'); zL.scale.set(0.32,0.16,1); zL.position.set(0,0.02,-1.06); axesGroup.add(zL);
     return;
   }
   // ---- TRIANGLES: draw a triangular reference with 0..1 ticks ----
   // Triangle corners in viewer coords:
-  const A = new THREE.Vector3(t2X(0), 0, t2X(0)); // (xi,eta)=(0,0)
-  const B = new THREE.Vector3(t2X(1), 0, t2X(0)); // (1,0)
-  const C = new THREE.Vector3(t2X(0), 0, t2X(1)); // (0,1)
+  const A = new THREE.Vector3(t2X(0), 0, t2Z(0)); // (xi,eta)=(0,0)
+  const B = new THREE.Vector3(t2X(1), 0, t2Z(0)); // (1,0)
+  const C = new THREE.Vector3(t2X(0), 0, t2Z(1)); // (0,1)
   // Triangle outline
   const triPts = [A, B, C, A];
   const triGeom = new THREE.BufferGeometry().setFromPoints(triPts);
@@ -564,19 +558,19 @@ function rebuildAxes(){
   const tickLen=0.04;  // length in viewer coords
   // xi ticks along AB
   for(let t=0; t<=1.0001; t+=step){
-    const X = t2X(t), Z = t2X(0);
-    // small tick perpendicular to AB (upwards into the triangle)
+    const X = t2X(t), Z = t2Z(0);
+    // small tick perpendicular to AB (into the triangle)
     const p1 = new THREE.Vector3(X, 0, Z);
-    const p2 = new THREE.Vector3(X, 0, Z + tickLen);
+    const p2 = new THREE.Vector3(X, 0, Z - tickLen);
     const gTick = new THREE.BufferGeometry().setFromPoints([p1, p2]);
     axesGroup.add(new THREE.Line(gTick, new THREE.LineBasicMaterial({color:0x63728a})));
     const lab = tickSprite(t.toFixed(1));
-    lab.position.set(X, 0.02, Z - 0.08);
+    lab.position.set(X, 0.02, Z + 0.08);
     axesGroup.add(lab);
   }
   // eta ticks along AC
   for(let t=0; t<=1.0001; t+=step){
-    const X = t2X(0), Z = t2X(t);
+    const X = t2X(0), Z = t2Z(t);
     // small tick perpendicular to AC (to the right into the triangle)
     const p1 = new THREE.Vector3(X, 0, Z);
     const p2 = new THREE.Vector3(X + tickLen, 0, Z);
@@ -587,12 +581,13 @@ function rebuildAxes(){
     axesGroup.add(lab);
   }
   // Axis labels near ends
-  const xL=labelSprite('\u03BE'); xL.scale.set(0.32,0.16,1); xL.position.set(t2X(1.05),0.02,t2X(0)); axesGroup.add(xL);
-  const zL=labelSprite('\u03B7'); zL.scale.set(0.32,0.16,1); zL.position.set(t2X(0),0.02,t2X(1.05)); axesGroup.add(zL);
+  const xL=labelSprite('\u03BE'); xL.scale.set(0.32,0.16,1); xL.position.set(t2X(1.05),0.02,t2Z(0)); axesGroup.add(xL);
+  const zL=labelSprite('\u03B7'); zL.scale.set(0.32,0.16,1); zL.position.set(t2X(0),0.02,t2Z(1.05)); axesGroup.add(zL);
 }
 /* ---------- Node labels + preview ---------- */
 function drawPreview(elem){
   const pts=nodeRefs(elem);
+  const order=labelOrder(elem, pts.length);
   pctx.clearRect(0,0,prevCanvas.width,prevCanvas.height);
   // frame
   pctx.fillStyle='#ffffff'; pctx.fillRect(0,0,prevCanvas.width,prevCanvas.height);
@@ -606,20 +601,21 @@ function drawPreview(elem){
   };
   // draw outline
   pctx.lineWidth=2; pctx.strokeStyle='#8ea3c0'; pctx.beginPath();
-  if(elem.startsWith('Quad')){
-    const outline=[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]];
-    outline.forEach(([xi,eta],k)=>{ const [x,y]=toXY(xi,eta); if(k===0) pctx.moveTo(x,y); else pctx.lineTo(x,y); });
-  } else {
-    const outline=[[0,0],[0,1],[1,0],[0,0]];
-    outline.forEach(([xi,eta],k)=>{ const [x,y]=toXY(xi,eta); if(k===0) pctx.moveTo(x,y); else pctx.lineTo(x,y); });
-  }
+    if(elem.startsWith('Quad')){
+      const outline=[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]];
+      outline.forEach(([xi,eta],k)=>{ const [x,y]=toXY(xi,eta); if(k===0) pctx.moveTo(x,y); else pctx.lineTo(x,y); });
+    } else {
+      const outline=[[0,0],[1,0],[0,1],[0,0]];
+      outline.forEach(([xi,eta],k)=>{ const [x,y]=toXY(xi,eta); if(k===0) pctx.moveTo(x,y); else pctx.lineTo(x,y); });
+    }
   pctx.stroke();
   // nodes
-  for(let i=0;i<pts.length;i++){
-    const [xi,eta]=pts[i]; const [x,y]=toXY(xi,eta);
+  for(let i=0;i<order.length;i++){
+    const idx=order[i];
+    const [xi,eta]=pts[idx]; const [x,y]=toXY(xi,eta);
     pctx.fillStyle='#0e1a2b'; pctx.beginPath(); pctx.arc(x,y,4,0,Math.PI*2); pctx.fill();
     pctx.fillStyle='#2e8cff'; pctx.font='12px Inter,system-ui,sans-serif'; pctx.textAlign='left'; pctx.textBaseline='middle';
-    pctx.fillText(letter(i), x+6, y);
+    pctx.fillText(letter(idx), x+6, y);
   }
 }
 /* ---------- Build / Update + camera fit ---------- */
@@ -644,7 +640,8 @@ function fitScene(){
   controls.target.copy(center);
   const fov = camera.fov * Math.PI/180;
   const dist = radius / Math.sin(fov/2) * 1.2; // margin
-  const dir = new THREE.Vector3(1,1,1).normalize();
+  // View straight toward AB edge (η ≈ -1) so it sits in the foreground
+  const dir = new THREE.Vector3(0,0.65,1).normalize();
   camera.position.copy(center.clone().add(dir.multiplyScalar(dist)));
   camera.near = dist/20; camera.far = dist*20; camera.updateProjectionMatrix();
   controls.update();
