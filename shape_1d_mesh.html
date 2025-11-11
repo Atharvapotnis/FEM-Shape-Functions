@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shape Functions Lab - 1D Mesh</title>
+  <style>
+    :root{
+      --bg:#f6f8fb; --panel:#ffffff; --panel2:#f0f3f8; --ink:#0e1a2b; --muted:#63728a; --line:#d9e1ee; --accent:#2e8cff;
+      --sumphi:#1b5e20; --interp:#c65100; --canvas:#f3f6fb;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Helvetica,Arial}
+    header{padding:16px 20px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--panel2) 0%,var(--panel) 100%)}
+    header h1{margin:0;font-size:20px;letter-spacing:.2px}
+    .wrap{display:grid;grid-template-columns:360px 1fr;gap:14px;padding:14px}
+    @media (max-width:1100px){.wrap{grid-template-columns:1fr}}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+    .card .head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel2)}
+    .card .body{padding:12px}
+    .grid{display:grid;gap:10px}
+    .grid.cols-2{grid-template-columns:1fr 1fr}
+    .grid.cols-3{grid-template-columns:1fr 1fr 1fr}
+    label{font-size:12px;color:var(--muted)}
+    .btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:6px 10px;border-radius:10px;cursor:pointer;font-weight:600;font-size:12px}
+    .slim{display:flex;gap:8px;align-items:center}
+    fieldset{border:1px solid var(--line);border-radius:0;padding:10px;margin:0}
+    legend{font-size:12px;color:var(--muted)}
+    .chip{width:12px;height:12px;border-radius:50%;display:inline-block}
+    .legend{display:flex;flex-wrap:wrap;gap:4px 8px;padding:6px 10px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+    .legend .slim{font-size:11px;color:var(--muted);gap:4px}
+    .mini{font-size:12px;color:var(--muted)}
+    input[type=range]{
+      -webkit-appearance:none;
+      appearance:none;
+      width:100%;
+      height:8px;
+      border-radius:999px;
+      background:linear-gradient(120deg,rgba(255,255,255,0.75),rgba(255,255,255,0.25));
+      border:1px solid rgba(255,255,255,0.45);
+      box-shadow:inset 0 1px 4px rgba(14,26,43,0.3),0 4px 10px rgba(14,26,43,0.08);
+      backdrop-filter:blur(6px);
+    }
+    input[type=range]:focus{outline:none}
+    input[type=range]::-webkit-slider-runnable-track{
+      height:8px;
+      border-radius:999px;
+      background:transparent;
+    }
+    input[type=range]::-webkit-slider-thumb{
+      -webkit-appearance:none;
+      width:18px;
+      height:18px;
+      border-radius:50%;
+      background:radial-gradient(circle at 30% 30%,rgba(255,255,255,0.95),rgba(175,205,255,0.9));
+      border:1px solid rgba(46,140,255,0.55);
+      box-shadow:0 3px 8px rgba(14,26,43,0.25);
+      cursor:pointer;
+      margin-top:-5px;
+    }
+    input[type=range]::-moz-range-track{
+      height:8px;
+      border-radius:999px;
+      background:linear-gradient(120deg,rgba(255,255,255,0.75),rgba(255,255,255,0.25));
+      border:1px solid rgba(255,255,255,0.45);
+      box-shadow:inset 0 1px 4px rgba(14,26,43,0.3),0 4px 10px rgba(14,26,43,0.08);
+    }
+    input[type=range]::-moz-range-thumb{
+      width:18px;
+      height:18px;
+      border-radius:50%;
+      background:radial-gradient(circle at 30% 30%,rgba(255,255,255,0.95),rgba(175,205,255,0.9));
+      border:1px solid rgba(46,140,255,0.55);
+      box-shadow:0 3px 8px rgba(14,26,43,0.25);
+      cursor:pointer;
+    }
+    canvas{width:100%;height:360px;display:block} /* slightly taller for comfort */
+    #controls{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}
+    .node-symbol{display:inline;line-height:1}
+    .node-symbol sub{vertical-align:sub;font-size:0.8em;margin-left:1px}
+    .ref-only{display:none}
+    .mesh-only{display:block}
+
+    /* dropdown */
+    .dropdown{position:relative}
+    .drop-btn{display:flex;justify-content:space-between;align-items:center;width:100%;
+      padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);cursor:pointer}
+    .drop-list{position:absolute;left:0;right:0;z-index:50;background:var(--panel);border:1px solid var(--line);
+      border-radius:12px;margin-top:6px;box-shadow:0 10px 24px rgba(0,0,0,.08);display:none;max-height:240px;overflow:auto}
+    .drop-item{padding:8px 10px;cursor:pointer;display:flex;gap:8px;align-items:center}
+    .drop-item:hover{background:var(--panel2)}
+    .drop-open .drop-list{display:block}
+
+    /* floating preview */
+    #preview{position:fixed;z-index:999; width:260px; height:170px; display:none;
+      background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 26px rgba(0,0,0,.12); padding:8px}
+    #preview canvas{width:100%;height:130px;border-radius:8px;border:1px dashed var(--line)}
+  </style>
+</head>
+<body>
+<header>
+  <h1>Shape Functions Lab - <span style="font-variant:small-caps">1D Mesh</span></h1>
+</header>
+
+<div class="wrap">
+  <!-- LEFT: controls -->
+  <aside class="card" id="controls">
+    <div class="body grid">
+      <!-- Element picker -->
+      <div class="dropdown" id="elemWrap">
+        <label>Element</label>
+        <button class="drop-btn" id="elemBtn"><span id="elemLabel">1D2N — Linear (P1)</span><span>&#9662;</span></button>
+        <div class="drop-list" id="elemList"></div>
+      </div>
+      <div id="preview">
+        <div class="mini">Reference element preview</div>
+        <canvas id="previewCanvas" width="260" height="130"></canvas>
+      </div>
+
+      <!-- Reference controls -->
+      <fieldset class="ref-only">
+        <legend>Reference &mdash; shape functions <span class="node-symbol">&varphi;<sub>i</sub></span>(&xi;)</legend>
+        <div id="phiChecksRef" class="grid"></div>
+      </fieldset>
+      <fieldset class="ref-only">
+        <legend>Reference &mdash; nodal values v<sub>i</sub></legend>
+        <div id="uSlidersRef" class="grid"></div>
+      </fieldset>
+      <fieldset class="ref-only">
+        <legend>Reference &mdash; scaled <span class="node-symbol">&varphi;<sub>i</sub></span>&nbsp;&middot;&nbsp;<span class="node-symbol">v<sub>i</sub></span> <span class="mini">(dotted)</span></legend>
+        <div id="scaledChecksRef" class="grid"></div>
+      </fieldset>
+      <fieldset class="ref-only">
+        <legend>Reference &mdash; sums</legend>
+        <label class="slim"><span class="chip" style="background:var(--sumphi)"></span>
+          <input type="checkbox" id="sumPhiRef">
+          <span class="node-symbol">&Sigma; &varphi;<sub>i</sub></span></label>
+        <label class="slim"><span class="chip" style="background:var(--interp)"></span>
+          <input type="checkbox" id="interpRef">
+          <span class="node-symbol">v(&xi;)</span> =
+          <span class="node-symbol">&Sigma; &varphi;<sub>i</sub></span>&nbsp;&middot;&nbsp;
+          <span class="node-symbol">v<sub>i</sub></span></label>
+      </fieldset>
+
+      <!-- Mesh controls -->
+      <fieldset class="mesh-only">
+        <legend>Mesh &mdash; settings</legend>
+        <label># elements (N<sub>E</sub>)</label>
+        <input id="meshNE" type="range" min="1" max="10" step="1" value="4" />
+        <div class="mini">N<sub>E</sub> = <span id="labNE">4</span> &nbsp; | &nbsp; p = <span id="labP">1</span> &nbsp; | &nbsp; nodes = <span id="labNN">5</span></div>
+      </fieldset>
+      <fieldset class="mesh-only">
+        <legend>Mesh &mdash; show</legend>
+        <label class="slim"><input type="checkbox" id="meshShowPhi"> All <span class="node-symbol">&varphi;<sub>i</sub>(x)</span></label>
+        <label class="slim"><input type="checkbox" id="meshShowScaled"> All <span class="node-symbol">&varphi;<sub>i</sub>(x)</span>&nbsp;&middot;&nbsp;<span class="node-symbol">v<sub>i</sub></span> <span class="mini">(dotted)</span></label>
+        <label class="slim"><span class="chip" style="background:var(--sumphi)"></span><input type="checkbox" id="meshSumPhi">
+          <span class="node-symbol">Partition of unity: &Sigma; &varphi;<sub>i</sub>(x)</span></label>
+        <label class="slim"><span class="chip" style="background:var(--interp)"></span><input type="checkbox" id="meshInterp">
+          <span class="node-symbol">Displacement: u(x)</span> =
+          <span class="node-symbol">&Sigma; &varphi;<sub>i</sub></span>&nbsp;&middot;&nbsp;
+          <span class="node-symbol">v<sub>i</sub></span></label>
+      </fieldset>
+      <fieldset class="mesh-only">
+        <legend>Mesh &mdash; nodal values v<sub>i</sub></legend>
+        <div id="uSlidersMesh" class="grid"></div>
+      </fieldset>
+
+      <div class="slim">
+        <button id="snapBtn" class="btn">Export PNG</button>
+        <button id="resetBtn" class="btn">Reset</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT: plots -->
+  <main class="grid" style="gap:14px">
+    <section class="card ref-only">
+      <div class="head"><h3>Reference element &mdash; &xi;&in;[-1,1] (<span class="node-symbol">&varphi;<sub>i</sub></span>, <span class="node-symbol">&varphi;<sub>i</sub></span>&nbsp;&middot;&nbsp;<span class="node-symbol">v<sub>i</sub></span>, <span class="node-symbol">&Sigma;&varphi;<sub>i</sub></span>, v)</h3><div class="mini">Nodes: A,B(,C)</div></div>
+      <div class="body">
+        <canvas id="refCanvas" width="1400" height="360"></canvas>
+        <div id="legRef" class="legend"></div>
+      </div>
+    </section>
+    <section class="card mesh-only">
+      <div class="head"><h3>Uniform mesh - x&in;[0,1] with N<sub>E</sub> elements</h3><div class="mini">Shows node & element IDs, ticks & labels</div></div>
+      <div class="body">
+        <canvas id="meshCanvas" width="1400" height="360"></canvas>
+        <div id="legMesh" class="legend"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ---------- Viridis ---------- */
+const viridisStops=[[68,1,84],[71,44,122],[59,81,139],[44,113,142],[33,144,141],[39,173,129],[92,200,99],[170,220,50],[253,231,37]];
+const lerp=(a,b,t)=>a+(b-a)*t;
+function viridis(t,a=0.9){t=Math.max(0,Math.min(1,t));const n=viridisStops.length-1,x=t*n,i=Math.floor(x),f=x-i;const c0=viridisStops[i],c1=viridisStops[Math.min(i+1,n)];const r=Math.round(lerp(c0[0],c1[0],f)),g=Math.round(lerp(c0[1],c1[1],f)),b=Math.round(lerp(c0[2],c1[2],f));return `rgba(${r},${g},${b},${a})`;}
+const letter=i=>String.fromCharCode('A'.charCodeAt(0)+i);
+const nodeLabels1D=elem=>elem==='1D3N'?['A','C','B']:['A','B'];
+const nodeLetter1D=(elem,i)=>nodeLabels1D(elem)[i] ?? letter(i);
+const nodeSub=label=>`<sub>${label}</sub>`;
+const phiLabel=label=>`<span class="node-symbol">&varphi;${nodeSub(label)}</span>`;
+const vLabel=label=>`<span class="node-symbol">v${nodeSub(label)}</span>`;
+const phiDotVLabel=label=>`${phiLabel(label)}&nbsp;&middot;&nbsp;${vLabel(label)}`;
+const vIndexLabel=i=>`<span class="node-symbol">v${nodeSub(i)}</span>`;
+
+/* ---------- State ---------- */
+const ELEMENTS=[{value:'1D2N',label:'1D2N — Linear (P1)'},{value:'1D3N',label:'1D3N — Quadratic (P2)'}];
+const S={elem:'1D2N', p:1, uRef:[], showPhiRef:[], showScaledRef:[], sumPhiRef:false, interpRef:false, NE:4, uMesh:[], meshShowPhi:false, meshShowScaled:false, meshSumPhi:false, meshInterp:false};
+
+/* ---------- DOM ---------- */
+const elemWrap=document.getElementById('elemWrap');
+const elemBtn=document.getElementById('elemBtn');
+const elemList=document.getElementById('elemList');
+const elemLabel=document.getElementById('elemLabel');
+const prev=document.getElementById('preview');
+const prevCanvas=document.getElementById('previewCanvas');
+const pctx=prevCanvas.getContext('2d');
+
+const phiChecksRef=document.getElementById('phiChecksRef');
+const scaledChecksRef=document.getElementById('scaledChecksRef');
+const uSlidersRef=document.getElementById('uSlidersRef');
+const sumPhiRef=document.getElementById('sumPhiRef');
+const interpRef=document.getElementById('interpRef');
+
+const meshNE=document.getElementById('meshNE');
+const labNE=document.getElementById('labNE');
+const labP=document.getElementById('labP');
+const labNN=document.getElementById('labNN');
+const meshShowPhi=document.getElementById('meshShowPhi');
+const meshShowScaled=document.getElementById('meshShowScaled');
+const meshSumPhi=document.getElementById('meshSumPhi');
+const meshInterp=document.getElementById('meshInterp');
+const uSlidersMesh=document.getElementById('uSlidersMesh');
+
+const refCanvas=document.getElementById('refCanvas');
+const meshCanvas=document.getElementById('meshCanvas');
+const legRef=document.getElementById('legRef');
+const legMesh=document.getElementById('legMesh');
+
+const snapBtn=document.getElementById('snapBtn');
+const resetBtn=document.getElementById('resetBtn');
+
+/* ---------- Element definition (reference space ??[-1,1]) ---------- */
+function N1D2N(xi){return [0.5*(1-xi), 0.5*(1+xi)];}
+function N1D3N(xi){return [0.5*xi*(xi-1), 1-xi*xi, 0.5*xi*(xi+1)];}
+function nodeRefs1D(elem){return elem==='1D2N'?[-1,1]:[-1,0,1];}
+function nNodes1D(elem){return elem==='1D2N'?2:3;}
+function Nfunc1D(elem){return elem==='1D2N'?N1D2N:N1D3N;}
+
+/* ---------- Dropdown (with hover preview) ---------- */
+function buildDropdown(){
+  elemList.innerHTML='';
+  ELEMENTS.forEach(el=>{
+    const item=document.createElement('div');item.className='drop-item';item.textContent=el.label;item.dataset.val=el.value;
+    item.addEventListener('mouseenter',()=>{drawPreview(el.value); showPreviewNear(elemWrap);});
+    item.addEventListener('mouseleave',()=>{hidePreview();});
+    item.addEventListener('click',()=>{setElement(el.value); elemLabel.textContent=el.label; elemWrap.classList.remove('drop-open'); hidePreview();});
+    elemList.appendChild(item);
+  });
+  elemBtn.addEventListener('click',()=>{elemWrap.classList.toggle('drop-open'); if(elemWrap.classList.contains('drop-open')){drawPreview(S.elem); showPreviewNear(elemWrap);} else hidePreview();});
+  document.addEventListener('click',e=>{ if(!elemWrap.contains(e.target)){ elemWrap.classList.remove('drop-open'); hidePreview(); }});
+}
+function showPreviewNear(anchor){const r=anchor.getBoundingClientRect();const pad=8; let left=r.right+pad, top=r.top;const vw=window.innerWidth,vh=window.innerHeight; if(left+prev.offsetWidth+10>vw) left=r.left-prev.offsetWidth-pad; if(top+prev.offsetHeight+10>vh) top=vh-prev.offsetHeight-10; prev.style.left=left+"px"; prev.style.top=top+"px"; prev.style.display='block';}
+function hidePreview(){prev.style.display='none';}
+function drawPreview(elem){const W=prevCanvas.width,H=prevCanvas.height; pctx.clearRect(0,0,W,H); pctx.fillStyle='#fff'; pctx.fillRect(0,0,W,H); pctx.strokeStyle='#d9e1ee'; pctx.strokeRect(0,0,W,H); const toXY=xi=> ( (xi+1)*0.5*(W-30) + 15 ); const yMid=H-24;
+  // axis
+  pctx.strokeStyle='#8ea3c0'; pctx.lineWidth=2; pctx.beginPath(); pctx.moveTo(15,yMid); pctx.lineTo(W-15,yMid); pctx.stroke();
+  // ticks
+  const ticks=[-1,-0.5,0,0.5,1];
+  pctx.strokeStyle='#c7d6ea'; ticks.forEach(t=>{const x=toXY(t); pctx.beginPath(); pctx.moveTo(x,yMid-8); pctx.lineTo(x,yMid+8); pctx.stroke(); pctx.fillStyle='#0e1a2b'; pctx.font='12px Inter, system-ui'; pctx.textAlign='center'; pctx.fillText(t.toFixed(1),x,yMid+20);});
+  // nodes (A,B,C)
+  const nodes=nodeRefs1D(elem); const labels=nodeLabels1D(elem);
+  nodes.forEach((xi,i)=>{
+    const x=toXY(xi);
+    pctx.beginPath(); pctx.fillStyle='#0e1a2b'; pctx.arc(x,yMid,4,0,Math.PI*2); pctx.fill();
+    pctx.fillStyle='#2e8cff'; pctx.font='12px Inter,system-ui'; pctx.textAlign='left';
+    pctx.fillText(labels[i] ?? letter(i), x+6, yMid-10);
+  });
+}
+
+/* ---------- UI builders for REFERENCE ---------- */
+function buildPhiChecksRef(elem){
+  const labels=nodeLabels1D(elem);
+  const n=labels.length;
+  phiChecksRef.innerHTML='';
+  S.showPhiRef = Array.from({length:n},()=>false);
+  for(let i=0;i<n;i++){
+    const c=viridis(n===1?0:i/(n-1));
+    const row=document.createElement('label');
+    row.className='slim';
+    row.innerHTML=`<span class="chip" style="background:${c}"></span><input type="checkbox" data-i="${i}"> ${phiLabel(labels[i])}`;
+    row.querySelector('input').addEventListener('change',e=>{
+      S.showPhiRef[+e.target.dataset.i]=e.target.checked; drawRef();
+    });
+    phiChecksRef.appendChild(row);
+  }
+}
+function buildScaledChecksRef(elem){
+  const labels=nodeLabels1D(elem);
+  const n=labels.length;
+  scaledChecksRef.innerHTML='';
+  S.showScaledRef = Array.from({length:n},()=>false);
+  for(let i=0;i<n;i++){
+    const c=viridis(n===1?0:i/(n-1),0.85);
+    const row=document.createElement('label');
+    row.className='slim';
+    row.innerHTML=`<span class="chip" style="background:${c}"></span><input type="checkbox" data-i="${i}"> ${phiDotVLabel(labels[i])}`;
+    row.querySelector('input').addEventListener('change',e=>{
+      S.showScaledRef[+e.target.dataset.i]=e.target.checked; drawRef();
+    });
+    scaledChecksRef.appendChild(row);
+  }
+}
+function buildUSlidersRef(elem){
+  const labels=nodeLabels1D(elem);
+  const n=labels.length;
+  uSlidersRef.innerHTML='';
+  if(!S.uRef || S.uRef.length!==n) S.uRef=Array.from({length:n},()=>1);
+  for(let i=0;i<n;i++){
+    if(typeof S.uRef[i]!=='number') S.uRef[i]=1;
+    const c=viridis(n===1?0:i/(n-1));
+    const row=document.createElement('div');
+    row.className='slim';
+    row.innerHTML=`<span class="chip" style="background:${c}"></span> ${vLabel(labels[i])} <input type="range" min="-5" max="5" step="0.05" value="${S.uRef[i]}" data-i="${i}" style="flex:1"> <input type="number" step="0.05" value="${S.uRef[i]}" data-i="${i}" style="width:70px">`;
+    const r=row.querySelector('input[type=range]');
+    const nbox=row.querySelector('input[type=number]');
+    r.addEventListener('input',e=>{
+      const k=+e.target.dataset.i; S.uRef[k]=+e.target.value; nbox.value=S.uRef[k]; drawRef();
+    });
+    nbox.addEventListener('input',e=>{
+      const k=+e.target.dataset.i; S.uRef[k]=+e.target.value; r.value=S.uRef[k]; drawRef();
+    });
+    uSlidersRef.appendChild(row);
+  }
+}
+
+sumPhiRef.addEventListener('change',()=>{S.sumPhiRef=sumPhiRef.checked; drawRef();});
+interpRef.addEventListener('change',()=>{S.interpRef=interpRef.checked; drawRef();});
+
+/* ---------- UI builders for MESH ---------- */
+meshNE.addEventListener('input',()=>{ S.NE=+meshNE.value; labNE.textContent=S.NE; rebuildMeshNodal(); drawMesh(); });
+meshShowPhi.addEventListener('change',()=>{ S.meshShowPhi=meshShowPhi.checked; drawMesh();});
+meshShowScaled.addEventListener('change',()=>{ S.meshShowScaled=meshShowScaled.checked; drawMesh();});
+meshSumPhi.addEventListener('change',()=>{ S.meshSumPhi=meshSumPhi.checked; drawMesh();});
+meshInterp.addEventListener('change',()=>{ S.meshInterp=meshInterp.checked; drawMesh();});
+function rebuildMeshNodal(){
+  const nNodes = S.NE * S.p + 1;        // total global nodes
+  labP.textContent  = S.p;
+  labNN.textContent = nNodes;
+
+  const old = (S.uMesh || []).slice();
+  S.uMesh = Array.from({length:nNodes}, (_,i) =>
+    (i < old.length && typeof old[i] === 'number') ? old[i] : 1
+  );
+
+  uSlidersMesh.innerHTML = '';
+  for (let i=0; i<nNodes; i++){
+    const t = (nNodes === 1) ? 0 : i / (nNodes - 1);
+    const c = viridis(t);
+    const row = document.createElement('div');
+    row.className = 'slim';
+    row.innerHTML =
+      `<span class="chip" style="background:${c}"></span> ${vIndexLabel(i)}
+       <input type="range" min="-5" max="5" step="0.05" value="${S.uMesh[i]}" data-i="${i}" style="flex:1">
+       <input type="number" step="0.05" value="${S.uMesh[i]}" data-i="${i}" style="width:70px">`;
+    const r = row.querySelector('input[type=range]');
+    const nbox = row.querySelector('input[type=number]');
+    r.addEventListener('input', e => { const k=+e.target.dataset.i; S.uMesh[k]=+e.target.value; nbox.value=S.uMesh[k]; drawMesh(); });
+    nbox.addEventListener('input', e => { const k=+e.target.dataset.i; S.uMesh[k]=+e.target.value; r.value=S.uMesh[k]; drawMesh(); });
+    uSlidersMesh.appendChild(row);
+  }
+}
+
+/* ---------- Helpers (drawing & math) ---------- */
+function clearCanvas(ctx){ const css=getComputedStyle(document.documentElement); const bg=css.getPropertyValue('--canvas').trim()||css.getPropertyValue('--bg').trim()||'#fff'; ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height); ctx.fillStyle=bg; ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height); }
+function scaler(xmin,xmax,ymin,ymax,W,H){ const sx=W/(xmax-xmin), sy=H/(ymax-ymin); return {X:x=>(x-xmin)*sx, Y:y=>H-(y-ymin)*sy}; }
+function drawCurve(ctx,X,Y,xs,ys,color,w=2){ ctx.strokeStyle=color; ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(X(xs[0]),Y(ys[0])); for(let i=1;i<xs.length;i++) ctx.lineTo(X(xs[i]),Y(ys[i])); ctx.stroke(); }
+function fillUnder(ctx,X,Y,xs,ys,color){ ctx.fillStyle=color; ctx.beginPath(); ctx.moveTo(X(xs[0]),Y(0)); for(let i=0;i<xs.length;i++) ctx.lineTo(X(xs[i]),Y(ys[i])); ctx.lineTo(X(xs[xs.length-1]),Y(0)); ctx.closePath(); ctx.fill(); }
+function addLegend(container,items){ container.innerHTML=''; items.forEach(([color,label])=>{ const d=document.createElement('div'); d.className='slim'; d.innerHTML=`<span class="chip" style="background:${color}"></span> ${label}`; container.appendChild(d); }); }
+
+/* reference sampling */
+function sampleRef(){ const Nf=Nfunc1D(S.elem); const m=800; const xi=Array.from({length:m},(_,i)=>-1 + 2*i/(m-1)); const Phi = Array.from({length:nNodes1D(S.elem)},()=>new Float64Array(m)); for(let k=0;k<m;k++){ const N = Nf(xi[k]); for(let i=0;i<N.length;i++) Phi[i][k]=N[i]; } return {xi,Phi}; }
+
+/* axis drawer – keep labels inside the canvas using pixel offsets */
+function drawAxes1D(ctx,X,Y,xmin,xmax,ymin,ymax,tickXVals,nodeXi,nodeLabels,axisLabelX,axisLabelY='η',drawYAxis=true,tickYVals=[]){
+    const range=ymax-ymin;
+    const pxBelow=14;            // pixel padding for tick numbers below the axis
+  const pxNode=14;             // node labels above axis
+  // main axis at y=0 (if visible), else at closest bound
+  const yAxisVal = (0>=ymin && 0<=ymax)?0:ymin+0.05*range;
+  ctx.strokeStyle='rgba(0,0,0,0.25)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(X(xmin),Y(yAxisVal)); ctx.lineTo(X(xmax),Y(yAxisVal)); ctx.stroke();
+
+  // ticks + numbers
+  ctx.strokeStyle='#c7d6ea';
+  tickXVals.forEach(t=>{
+    const x=X(t);
+    ctx.beginPath(); ctx.moveTo(x,Y(yAxisVal)-8); ctx.lineTo(x,Y(yAxisVal)+8); ctx.stroke();
+    ctx.fillStyle='#0e1a2b'; ctx.font='12px Inter, system-ui'; ctx.textAlign='center';
+    ctx.fillText((Math.abs(t)<1e-9?0:t).toFixed(1), x, Y(yAxisVal)+pxBelow);
+  });
+
+  // node markers + labels
+  nodeXi.forEach((t,i)=>{
+    const x=X(t);
+    ctx.beginPath(); ctx.fillStyle='#0e1a2b'; ctx.arc(x,Y(yAxisVal),3,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#2e8cff'; ctx.font='12px Inter,system-ui'; ctx.textAlign='left';
+    ctx.fillText(nodeLabels[i], x+6, Y(yAxisVal)-pxNode);
+  });
+
+  // axis label near right end
+  ctx.fillStyle='#0e1a2b'; ctx.font='12px Inter,system-ui'; ctx.textAlign='right';
+    ctx.fillText(axisLabelX, X(xmax)-6, Y(yAxisVal)-pxNode-2);
+
+    const showYAxis = drawYAxis && 0>=xmin && 0<=xmax;
+    if(showYAxis){
+      ctx.strokeStyle='rgba(0,0,0,0.25)'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(X(0), Y(ymin)); ctx.lineTo(X(0), Y(ymax)); ctx.stroke();
+
+      if(tickYVals && tickYVals.length){
+        ctx.strokeStyle='#c7d6ea';
+        tickYVals.forEach(v=>{
+          if(v<ymin || v>ymax) return;
+          const y=Y(v);
+          ctx.beginPath(); ctx.moveTo(X(0)-8,y); ctx.lineTo(X(0)+8,y); ctx.stroke();
+          ctx.fillStyle='#0e1a2b'; ctx.font='12px Inter, system-ui'; ctx.textAlign='right';
+          ctx.fillText((Math.abs(v)<1e-9?0:v).toFixed(1), X(0)-10, y+4);
+        });
+      }
+    }
+
+    if(axisLabelY){
+      ctx.save();
+      ctx.translate(showYAxis ? X(0)-30 : X(xmin)-20, Y((ymin+ymax)/2));
+      ctx.rotate(-Math.PI/2);
+      ctx.textAlign='center';
+      ctx.fillStyle='#0e1a2b';
+      ctx.fillText(axisLabelY,0,0);
+      ctx.restore();
+    }
+}
+
+/* mesh sampling */
+function linspace(a,b,n){ return Array.from({length:n},(_,i)=>a + (b-a)*i/(n-1)); }
+function clamp(x,a,b){ return Math.max(a,Math.min(b,x)); }
+function makeLocalLagrange(p){ const xi = Array.from({length:p+1},(_,j)=> j/p );
+  function Nall(t){ const v=new Array(p+1).fill(0); for(let i=0;i<=p;i++){ let num=1, den=1; for(let j=0;j<=p;j++) if(j!==i){ num*=(t - xi[j]); den*=(xi[i]-xi[j]); } v[i]=num/den; } return v; }
+  return {Nall}; }
+
+function sampleMesh(){
+  const p  = S.p, NE = S.NE;
+  const Nn = NE * p + 1;                 // matches rebuildMeshNodal
+  const x  = linspace(0, 1, 900);
+  const Phi = Array.from({length: Nn}, () => new Float64Array(x.length));
+  const { Nall } = makeLocalLagrange(p); // local (p+1) shape functions on [0,1]
+
+  for (let k=0; k<x.length; k++){
+    const xx = x[k];
+    const xiNorm = xx;
+    let e = Math.floor(xiNorm * NE);
+    e = Math.max(0, Math.min(NE-1, e));
+    const xL = e/NE, xR = xL + 1/NE;
+    const h  = xR - xL;
+    const t  = h > 0 ? (xx - xL) / h : 0;      // local [0,1]
+    const Nloc = Nall(clamp(t, 0, 1));         // (p+1) values
+
+    for (let a=0; a<=p; a++){
+      const g = e*p + a;                       // global node index
+      Phi[g][k] += Nloc[a];
+    }
+  }
+  return { x, Phi };
+}
+
+/* ---------- Drawing: Reference ---------- */
+function drawRef(){
+  const ctx=refCanvas.getContext('2d'); clearCanvas(ctx);
+  const {xi,Phi}=sampleRef();
+  const refLabels=nodeLabels1D(S.elem);
+
+  // generous vertical margins so lines/fills/ticks never clip
+  let ymin = -1.0, ymax = 1.0;
+  // include scaled and sums if enabled to adjust bounds
+  const curves=[];
+  if (Phi.length) { for(let i=0;i<Phi.length;i++) curves.push(Phi[i]); }
+  if (S.showScaledRef.some(b=>b)) {
+    for (let i=0;i<Phi.length;i++) if(S.showScaledRef[i]) curves.push(Phi[i].map(v=>v*S.uRef[i]));
+  }
+  if (S.sumPhiRef) curves.push(xi.map((_,k)=> Phi.reduce((a,arr)=>a+arr[k],0)));
+  if (S.interpRef) curves.push(xi.map((_,k)=> Phi.reduce((a,arr,i)=>a + arr[k]*S.uRef[i],0)));
+
+  if (curves.length){
+    ymin=Infinity; ymax=-Infinity;
+    curves.forEach(arr=>arr.forEach(v=>{ymin=Math.min(ymin,v); ymax=Math.max(ymax,v);}));
+  }
+  const range=(ymax-ymin)||1;
+  const pad=0.15*range; ymin-=pad; ymax+=pad;
+
+  const xpad = 0.08;                    // ? increase if you want more side padding
+  const xMin = -1 - xpad, xMax = 1 + xpad;
+  const padPx = 28;  // ? tweak this for more/less side padding
+  const sc0 = scaler(-1,1,ymin,ymax,refCanvas.width - 2*padPx, refCanvas.height);
+  const sc  = { X: x => sc0.X(x) + padPx, Y: sc0.Y };
+
+  drawAxes1D(ctx, sc.X, sc.Y, xMin, xMax, ymin, ymax,
+        [-1,-0.5,0,0.5,1], nodeRefs1D(S.elem), nodeLabels1D(S.elem),'ξ','η',true,[-1,-0.5,0,0.5,1]);
+
+
+  // f? with area
+  legRef.innerHTML='';
+  for(let i=0;i<Phi.length;i++){
+    if(S.showPhiRef[i]){
+      const c=viridis(i/(Phi.length-1||1),0.85);
+      fillUnder(ctx,sc.X,sc.Y,xi,Phi[i],c.replace(',0.85',',0.18'));
+      drawCurve(ctx,sc.X,sc.Y,xi,Phi[i],c,2.2);
+    }
+  }
+  // scaled f?·v? (dashed)
+  if(S.showScaledRef.some(Boolean)){
+    ctx.save();
+    ctx.setLineDash([6,4]);
+    for(let i=0;i<Phi.length;i++){
+      if(S.showScaledRef[i]){
+        const c=viridis(i/(Phi.length-1||1),0.85);
+        const arr=Phi[i].map(v=>v*S.uRef[i]);
+        drawCurve(ctx,sc.X,sc.Y,xi,arr,c,1.8);
+      }
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+  // Sf?
+  if(S.sumPhiRef){
+    const sum = xi.map((_,k)=> Phi.reduce((a,arr)=>a+arr[k],0));
+    drawCurve(ctx,sc.X,sc.Y,xi,sum,'#1b5e20',2.2);
+  }
+  // v(&xi;)
+  if(S.interpRef){
+    const u = xi.map((_,k)=> Phi.reduce((a,arr,i)=>a + arr[k]*S.uRef[i],0));
+    drawCurve(ctx,sc.X,sc.Y,xi,u,'#c65100',2.6);
+  }
+  // legend
+  const items=[];
+  for(let i=0;i<Phi.length;i++){
+    const lbl=refLabels[i] ?? letter(i);
+    items.push([viridis(i/(Phi.length-1||1)), phiLabel(lbl)]);
+  }
+  if(S.sumPhiRef) items.push(['#1b5e20','<span class="node-symbol">&Sigma;&varphi;<sub>i</sub></span>']);
+  if(S.interpRef) items.push(['#c65100','v']);
+  addLegend(legRef,items);
+}
+
+/* ---------- Drawing: Mesh ---------- */
+function drawMesh(){
+  const ctx=meshCanvas.getContext('2d'); clearCanvas(ctx);
+  const {x,Phi}=sampleMesh();
+
+  // collect enabled curves to auto-fit y-range
+  const chosen=[];
+  if(S.meshShowPhi) chosen.push(...Phi);
+  if(S.meshShowScaled) for(let i=0;i<Phi.length;i++) chosen.push( Phi[i].map(v=>v*S.uMesh[i]) );
+  if(S.meshSumPhi) chosen.push( x.map((_,k)=> Phi.reduce((a,arr)=>a+arr[k],0)) );
+  if(S.meshInterp) chosen.push( x.map((_,k)=> Phi.reduce((a,arr,i)=>a+arr[k]*S.uMesh[i],0)) );
+
+  let ymin=-1, ymax=1;
+  if(chosen.length){
+    ymin=Infinity; ymax=-Infinity;
+    chosen.forEach(arr=>arr.forEach(v=>{ ymin=Math.min(ymin,v); ymax=Math.max(ymax,v); }));
+  }
+  // add extra headroom so nothing clips (labels/fills)
+  const range=(ymax-ymin)||1;
+  const pad=0.15*range; ymin-=pad; ymax+=pad;
+
+  const padPx = 28;  // ? same padding here
+  const sc0 = scaler(0,1,ymin,ymax,meshCanvas.width - 2*padPx, meshCanvas.height);
+  const sc  = { X: x => sc0.X(x) + padPx, Y: sc0.Y };
+
+
+  // axis & ticks
+  const tickXs=[0,0.2,0.4,0.6,0.8,1];
+  const nodeCount = S.NE * S.p + 1;                          // ⟵ all global nodes
+  const nodeXi     = Array.from({length: nodeCount}, (_,i)=> nodeCount===1 ? 0 : i/(nodeCount-1));
+  const nodeLabels = Array.from({length: nodeCount}, (_,i)=> String(i));
+
+  drawAxes1D(ctx, sc.X, sc.Y, 0, 1, ymin, ymax, tickXs, nodeXi, nodeLabels,'x', 'y', true, [-1,-0.5,0,0.5,1]);
+
+  // element boundaries + IDs
+  ctx.strokeStyle='#9db6d6'; ctx.lineWidth=1;
+  for(let e=0;e<=S.NE;e++){
+    const xe=e/S.NE; ctx.beginPath(); ctx.moveTo(sc.X(xe), sc.Y(ymin)); ctx.lineTo(sc.X(xe), sc.Y(ymax)); ctx.stroke();
+    if(e<S.NE){
+      const xc=(e+0.5)/S.NE;
+      ctx.fillStyle='#63728a'; ctx.font='12px Inter, system-ui'; ctx.textAlign='center';
+      ctx.fillText(`E${e}`, sc.X(xc), sc.Y(ymax - 0.08*(ymax-ymin)));
+    }
+  }
+
+  // f? — with filled area (NEW)
+  legMesh.innerHTML='';
+  if(S.meshShowPhi){
+    for(let i=0;i<Phi.length;i++){
+      const cLine=viridis(i/(Phi.length-1||1),0.9);
+      const cFill=cLine.replace(',0.9',',0.18');
+      fillUnder(ctx,sc.X,sc.Y,x,Phi[i],cFill);
+      drawCurve(ctx,sc.X,sc.Y,x,Phi[i],cLine,1.8);
+    }
+  }
+
+  // f?·u?
+  if(S.meshShowScaled){
+    ctx.save();
+    ctx.setLineDash([6,4]);          // << enable dash pattern
+    ctx.lineCap = 'butt';            // keeps gaps crisp (optional)
+    for(let i=0;i<Phi.length;i++){
+        const c=viridis(i/(Phi.length-1||1),0.9);
+        const arr=Phi[i].map(v=>v*S.uMesh[i]);
+        drawCurve(ctx,sc.X,sc.Y,x,arr,c,1.4);
+    }
+    ctx.restore();                   // << reset dash for later drawings
+    }
+
+  // Sf?
+  if(S.meshSumPhi){
+    const sum=x.map((_,k)=> Phi.reduce((a,arr)=>a+arr[k],0));
+    drawCurve(ctx,sc.X,sc.Y,x,sum,'#1b5e20',2.0);
+  }
+
+  // v(x)
+  if(S.meshInterp){
+    const u=x.map((_,k)=> Phi.reduce((a,arr,i)=>a+arr[k]*S.uMesh[i],0));
+    drawCurve(ctx,sc.X,sc.Y,x,u,'#c65100',2.2);
+  }
+
+  // legend items
+  const items=[];
+  if(S.meshShowPhi) items.push(['#63728a','all <span class="node-symbol">&varphi;<sub>i</sub>(x)</span> (filled)']);
+  if(S.meshShowScaled) items.push(['#8ea3c0','all <span class="node-symbol">&varphi;<sub>i</sub>(x)</span>&nbsp;&middot;&nbsp;<span class="node-symbol">v<sub>i</sub></span> <span class="mini">(dotted curve)</span>']);
+  if(S.meshSumPhi) items.push(['#1b5e20','<span class="node-symbol">&Sigma;&varphi;<sub>i</sub>(x)</span>']);
+  if(S.meshInterp) items.push(['#c65100','v(x)']);
+  addLegend(legMesh,items);
+
+  // node indices along axis
+  const G = S.NE * S.p;                                     // intervals between global nodes
+  for (let i = 0; i <= G; i++){
+    const xg = (G===0 ? 0 : i/G);                           // map 0..G -> 0..1
+    ctx.fillStyle = '#2e8cff'; ctx.font = '11px Inter, system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(`n${i}`, sc.X(xg), sc.Y(ymin - 0.06*(ymax-ymin)));
+   }
+}
+
+/* ---------- Element change ---------- */
+function setElement(val){
+  S.elem = val;
+  S.p    = (val === '1D2N') ? 1 : 2;   // P1→p=1, P2→p=2
+  elemLabel.textContent = ELEMENTS.find(e=>e.value===val).label;
+
+  buildRefControls();   // rebuild reference controls for correct #nodes
+  rebuildMeshNodal();   // ⟵ recompute total mesh nodes and sliders
+  drawRef();
+  drawMesh();
+  drawPreview(S.elem);
+}
+
+function buildRefControls(){
+  buildPhiChecksRef(S.elem);
+  buildUSlidersRef(S.elem);
+  buildScaledChecksRef(S.elem);
+  sumPhiRef.checked=false; interpRef.checked=false;
+  S.sumPhiRef=false; S.interpRef=false;
+}
+
+/* ---------- Buttons ---------- */
+snapBtn.addEventListener('click',()=>{ [refCanvas,meshCanvas].forEach((cv,i)=>{ cv.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download = i===0? 'ref_1d.png' : 'mesh_1d.png'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1500); }); }); });
+resetBtn.addEventListener('click',()=>{ S.uRef=[]; S.uMesh=[]; setElement(S.elem); meshNE.value=S.NE; labNE.textContent=S.NE; drawRef(); drawMesh(); });
+
+/* ---------- Init ---------- */
+function init(){ buildDropdown(); setElement('1D2N'); meshNE.value=S.NE; labNE.textContent=S.NE; rebuildMeshNodal(); drawRef(); drawMesh(); }
+init();
+</script>
+</body>
+</html>
+
+

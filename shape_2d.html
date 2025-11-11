@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Shape Functions Lab - Single Element (Tri3/Tri6, Quad4/8/9)</title>
+<!-- Import map so local file:// loads can resolve 'three' -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160/examples/jsm/"
+  }
+}
+</script>
+<style>
+:root{
+  --bg:#f6f8fb; --panel:#ffffff; --panel2:#f0f3f8;
+  --ink:#0e1a2b; --muted:#63728a; --line:#d9e1ee; --accent:#2e8cff;
+  --sumphi:#1b5e20; /* sum-phi color */
+  --interp:#c65100; /* v(x) color */
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:Inter,system-ui,Segoe UI,Roboto,Ubuntu,Cantarell}
+header{padding:16px 20px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,var(--panel2) 0%,var(--panel) 100%)}
+header h1{margin:0;font-size:20px}
+.wrap{display:grid;grid-template-columns:360px 1fr;gap:12px;padding:12px}
+@media(max-width:1100px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:0;overflow:hidden}
+.card .head{padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.card .body{padding:12px}
+.grid{display:grid;gap:10px}
+label{font-size:12px;color:var(--muted)}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--ink);
+ padding:6px 10px;border-radius:10px;cursor:pointer;font-weight:600;font-size:12px}
+ .mini{font-size:12px;color:var(--muted)}
+ input[type=range]{
+  -webkit-appearance:none;
+  appearance:none;
+  width:100%;
+  height:8px;
+  border-radius:999px;
+  background:linear-gradient(120deg,rgba(255,255,255,0.75),rgba(255,255,255,0.25));
+  border:1px solid rgba(255,255,255,0.45);
+  box-shadow:inset 0 1px 4px rgba(14,26,43,0.3),0 4px 10px rgba(14,26,43,0.08);
+  backdrop-filter:blur(6px);
+ }
+ input[type=range]:focus{outline:none}
+ input[type=range]::-webkit-slider-runnable-track{
+  height:8px;
+  border-radius:999px;
+  background:transparent;
+ }
+ input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  background:radial-gradient(circle at 30% 30%,rgba(255,255,255,0.95),rgba(175,205,255,0.9));
+  border:1px solid rgba(46,140,255,0.55);
+  box-shadow:0 3px 8px rgba(14,26,43,0.25);
+  cursor:pointer;
+  margin-top:-5px;
+ }
+ input[type=range]::-moz-range-track{
+  height:8px;
+  border-radius:999px;
+  background:linear-gradient(120deg,rgba(255,255,255,0.75),rgba(255,255,255,0.25));
+  border:1px solid rgba(255,255,255,0.45);
+  box-shadow:inset 0 1px 4px rgba(14,26,43,0.3),0 4px 10px rgba(14,26,43,0.08);
+ }
+ input[type=range]::-moz-range-thumb{
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  background:radial-gradient(circle at 30% 30%,rgba(255,255,255,0.95),rgba(175,205,255,0.9));
+  border:1px solid rgba(46,140,255,0.55);
+  box-shadow:0 3px 8px rgba(14,26,43,0.25);
+  cursor:pointer;
+ }
+.slim{display:flex;align-items:center;gap:8px}
+.chip{width:12px;height:12px;border-radius:50%;display:inline-block}
+#controls{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+#threeHost{height:620px}
+#threeHost canvas{width:100%;height:100%;display:block}
+.toggle{display:flex;align-items:center;gap:6px}
+fieldset{border:1px solid var(--line);border-radius:0;padding:10px}
+legend{font-size:12px;color:var(--muted)}
+/* ~56px wide */
+.value{width:56px;min-width:0;text-align:right;font-variant-numeric:tabular-nums}
+/* custom dropdown */
+.dropdown{position:relative}
+.drop-btn{display:flex;justify-content:space-between;align-items:center;width:100%;
+padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);cursor:pointer}
+.drop-list{position:absolute;left:0;right:0;z-index:50;background:var(--panel);border:1px solid var(--line);
+  border-radius:12px;margin-top:6px;box-shadow:0 10px 24px rgba(0,0,0,.08);display:none;max-height:240px;overflow:auto}
+.drop-item{padding:8px 10px;cursor:pointer;display:flex;gap:8px;align-items:center}
+.drop-item:hover{background:var(--panel2)}
+.drop-open .drop-list{display:block}
+/* floating preview (positioned by JS; not clipped by side panel) */
+#preview{position:fixed;z-index:999; width:240px; height:170px; display:none;
+  background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 26px rgba(0,0,0,.12);
+  padding:8px}
+#preview canvas{width:100%;height:130px;border-radius:8px;border:1px dashed var(--line)}
+#legendRow{display:flex; gap:10px; align-items:center}
+/* axis label sprites are small */
+.tick{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header>
+  <h1>Shape Functions Lab - <span style="font-variant:small-caps">2D Reference</span></h1>
+</header>
+<div class="wrap">
+  <aside class="card" id="controls">
+    <div class="body grid">
+      <div class="dropdown" id="elemWrap">
+        <label>Element</label>
+        <button class="drop-btn" id="elemBtn"><span id="elemLabel">2D4N - Quad4 (bilinear)</span><span>&#9662;</span></button>
+        <div class="drop-list" id="elemList"></div>
+      </div>
+      <div id="preview">
+        <div class="mini">Reference element preview</div>
+        <canvas id="previewCanvas" width="240" height="130"></canvas>
+      </div>
+      <fieldset>
+        <legend>Shape functions &varphi;<sub>i</sub>(&xi;,&eta;)</legend>
+        <div id="phiChecks" class="grid"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Nodal values v<sub>i</sub></legend>
+        <div id="uSliders" class="grid"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Scaled shape functions <span class="node-symbol">&varphi;<sub>i</sub></span>&nbsp;&middot;&nbsp;<span class="node-symbol">v<sub>i</sub></span> <span class="mini">(wireframe)</span></legend>
+        <div id="scaledChecks" class="grid"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Sums</legend>
+        <div id="sumChecks" class="grid">
+          <label class="toggle">
+            <span class="chip" style="background:var(--sumphi)"></span>
+            <input type="checkbox" data-sum="sumPhi">
+            <span class="node-symbol">Partition of unity: &Sigma; &varphi;<sub>i</sub></span></label>
+          <label class="toggle">
+            <span class="chip" style="background:var(--interp)"></span>
+            <input type="checkbox" data-sum="interp">
+            <span class="node-symbol">Displacement: u(x,y)</span> =
+            <span class="node-symbol">&Sigma; &varphi;<sub>i</sub></span>&nbsp;&middot;&nbsp;
+            <span class="node-symbol">v<sub>i</sub></span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Axes & Grid</legend>
+        <label class="toggle"><input type="checkbox" id="showAxes" checked> Show axes, grid & tick labels</label>
+      </fieldset>
+      <fieldset>
+        <legend>Reference</legend>
+        <label class="toggle"><input type="checkbox" id="showRef" checked> Reference element <span class="node-symbol">(v<sub>i</sub> = 0)</span></label>
+      </fieldset>
+      <div id="legendRow">
+        <button id="snapBtn" class="btn">Export PNG</button>
+        <button id="resetBtn" class="btn">Reset View</button>
+      </div>
+    </div>
+  </aside>
+  <main class="card">
+    <div class="head"><h3>3D View &mdash; Multiple Overlays (&varphi;<sub>i</sub>, &varphi;<sub>i</sub>&nbsp;&middot;&nbsp;v<sub>i</sub> [wire], &Sigma;&varphi;<sub>i</sub>, v, ref)</h3></div>
+    <div class="body" id="threeHost"></div>
+  </main>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+/* ---------- Viridis ---------- */
+const viridisStops=[[68,1,84],[71,44,122],[59,81,139],[44,113,142],[33,144,141],[39,173,129],[92,200,99],[170,220,50],[253,231,37]];
+const lerp=(a,b,t)=>a+(b-a)*t;
+function viridisColor(t){
+  t=Math.max(0,Math.min(1,t));
+  const n=viridisStops.length-1, x=t*n, i=Math.floor(x), f=x-i;
+  const c0=viridisStops[i], c1=viridisStops[Math.min(i+1,n)];
+  const r=Math.round(lerp(c0[0],c1[0],f))/255,
+        g=Math.round(lerp(c0[1],c1[1],f))/255,
+        b=Math.round(lerp(c0[2],c1[2],f))/255;
+  return new THREE.Color(r,g,b);
+}
+const letter = i => String.fromCharCode('A'.charCodeAt(0)+i);
+const nodeSub = label => `<sub>${label}</sub>`;
+const phiLabel = label => `<span class="node-symbol">&varphi;${nodeSub(label)}</span>`;
+const vLabel = label => `<span class="node-symbol">v${nodeSub(label)}</span>`;
+const phiDotVLabel = label => `${phiLabel(label)}&nbsp;&middot;&nbsp;${vLabel(label)}`;
+/* ---------- Element catalog ---------- */
+const ELEMENTS=[
+  {value:'Quad4', label:'2D4N - Quad4 (bilinear)'},
+  {value:'Quad8', label:'2D8N - Quad8 (serendipity)'},
+  {value:'Quad9', label:'2D9N - Quad9 (biquadratic)'},
+  {value:'Tri3',  label:'2D3N - Tri3 (linear)'},
+  {value:'Tri6',  label:'2D6N - Tri6 (quadratic)'}
+];
+/* ---------- State & DOM ---------- */
+const S={elem:'Quad4', u:[], phiVis:[], scaledVis:[], sumPhi:false, interp:false, showRef:true, showAxes:true};
+const elemWrap=document.getElementById('elemWrap');
+const elemBtn=document.getElementById('elemBtn');
+const elemList=document.getElementById('elemList');
+const elemLabel=document.getElementById('elemLabel');
+const preview=document.getElementById('preview');
+const prevCanvas=document.getElementById('previewCanvas');
+const pctx=prevCanvas.getContext('2d');
+const uSliders=document.getElementById('uSliders');
+const phiChecks=document.getElementById('phiChecks');
+const scaledChecks=document.getElementById('scaledChecks');
+const sumChecks=document.getElementById('sumChecks');
+const showRef=document.getElementById('showRef');
+const showAxes=document.getElementById('showAxes');
+const host=document.getElementById('threeHost');
+/* ---------- Three.js scene ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio||1));
+host.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color('#f6f8fb');
+const camera=new THREE.PerspectiveCamera(45,1,0.1,200);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.enablePan=true;
+scene.add(new THREE.AmbientLight(0xffffff,0.9));
+const dir=new THREE.DirectionalLight(0xffffff,0.9); dir.position.set(6,10,8); scene.add(dir);
+/* ---------- Resize ---------- */
+function resize(){
+  const w=host.clientWidth, h=host.clientHeight || 620;
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resize);
+/* ---------- Shape functions + node layouts ---------- */
+function N_quad4(xi,eta){
+  return [
+    0.25*(1-xi)*(1-eta), // A (-1,-1)
+    0.25*(1-xi)*(1+eta), // B (-1, 1)
+    0.25*(1+xi)*(1+eta), // C ( 1, 1)
+    0.25*(1+xi)*(1-eta)  // D ( 1,-1)
+  ];
+}
+function N_quad8(xi,eta){
+  const xi2=xi*xi, eta2=eta*eta;
+  return [
+    0.25*(1-xi)*(1-eta)*(-xi-eta-1),
+    0.25*(1-xi)*(1+eta)*(-xi+eta-1),
+    0.25*(1+xi)*(1+eta)*( xi+eta-1),
+    0.25*(1+xi)*(1-eta)*( xi-eta-1),
+    0.5*(1-xi)*(1-eta2),
+    0.5*(1-xi2)*(1+eta),
+    0.5*(1+xi)*(1-eta2),
+    0.5*(1-xi2)*(1-eta)
+  ];
+}
+function L2_1D(xi){ return [0.5*xi*(xi-1), 1-xi*xi, 0.5*xi*(xi+1)]; }
+function N_quad9(xi,eta){
+  const lx=L2_1D(xi), ly=L2_1D(eta);
+  return [
+    lx[0]*ly[0], // A (-1,-1)
+    lx[0]*ly[2], // B (-1, 1)
+    lx[2]*ly[2], // C ( 1, 1)
+    lx[2]*ly[0], // D ( 1,-1)
+    lx[0]*ly[1], // E (-1, 0)
+    lx[1]*ly[2], // F ( 0, 1)
+    lx[2]*ly[1], // G ( 1, 0)
+    lx[1]*ly[0], // H ( 0,-1)
+    lx[1]*ly[1]  // I ( 0, 0)
+  ];
+}
+function N_tri3(xi,eta){
+  const L1=1-xi-eta, L2=xi, L3=eta;
+  return [L1, L3, L2];
+}
+function N_tri6(xi,eta){
+  const L1=1-xi-eta, L2=xi, L3=eta;
+  return [
+    L1*(2*L1-1),
+    L3*(2*L3-1),
+    L2*(2*L2-1),
+    4*L1*L3,
+    4*L3*L2,
+    4*L2*L1
+  ];
+}
+function nNodesOf(elem){ return elem==='Quad4'?4: elem==='Quad8'?8: elem==='Quad9'?9: elem==='Tri3'?3:6; }
+function NfuncOf(elem){ return elem==='Quad4'?N_quad4: elem==='Quad8'?N_quad8: elem==='Quad9'?N_quad9: elem==='Tri3'?N_tri3: N_tri6; }
+function nodeRefs(elem){
+  if(elem==='Quad4') return [[-1,-1],[-1, 1],[ 1, 1],[ 1,-1]];
+  if(elem==='Quad8') return [[-1,-1],[-1, 1],[ 1, 1],[ 1,-1],[-1,0],[0,1],[1,0],[0,-1]];
+  if(elem==='Quad9') return [[-1,-1],[-1, 1],[ 1, 1],[ 1,-1],[-1,0],[0,1],[1,0],[0,-1],[0,0]];
+  if(elem==='Tri3') return [[0,0],[0,1],[1,0]];
+  return [[0,0],[0,1],[1,0],[0,0.5],[0.5,0.5],[0.5,0]]; // Tri6
+}
+/* ---------- UI builders ---------- */
+function buildDropdown(){
+  elemList.innerHTML='';
+  ELEMENTS.forEach(el=>{
+    const item=document.createElement('div'); item.className='drop-item'; item.textContent=el.label; item.dataset.val=el.value;
+    item.addEventListener('mouseenter',()=>{ drawPreview(el.value); showPreviewNear(elemWrap); });
+    item.addEventListener('mouseleave',()=>{ hidePreview(); });
+    item.addEventListener('click',()=>{ setElement(el.value); elemLabel.textContent=el.label; elemWrap.classList.remove('drop-open'); hidePreview(); });
+    elemList.appendChild(item);
+  });
+  elemBtn.addEventListener('click',()=>{
+    elemWrap.classList.toggle('drop-open');
+    if(elemWrap.classList.contains('drop-open')){ drawPreview(S.elem); showPreviewNear(elemWrap); } else hidePreview();
+  });
+  document.addEventListener('click',e=>{ if(!elemWrap.contains(e.target)) { elemWrap.classList.remove('drop-open'); hidePreview(); } });
+}
+/* ---------- Preview positioning ---------- */
+function showPreviewNear(anchor){
+  const r=anchor.getBoundingClientRect();
+  const pad=8; let left=r.right + pad; let top=r.top;
+  const vw=window.innerWidth, vh=window.innerHeight;
+  if(left+preview.offsetWidth+10 > vw) left = r.left - preview.offsetWidth - pad; // flip to left if overflow
+  if(top+preview.offsetHeight+10 > vh) top = vh - preview.offsetHeight - 10;
+  preview.style.left=left+"px"; preview.style.top=top+"px"; preview.style.display='block';
+}
+function hidePreview(){ preview.style.display='none'; }
+/* ---------- Build sliders/checks ---------- */
+function buildPhiChecks(n){
+  phiChecks.innerHTML=''; S.phiVis = Array.from({length:n}, ()=>false);
+  for(let i=0;i<n;i++){
+    const c=viridisColor(n===1?0:i/(n-1));
+    const row=document.createElement('label'); row.className='toggle';
+      row.innerHTML=`<span class="chip" style="background:${c.getStyle()}"></span>
+        <input type="checkbox" data-i="${i}"> ${phiLabel(letter(i))}`;
+    row.querySelector('input').addEventListener('change',e=>{ S.phiVis[+e.target.dataset.i]=e.target.checked; update(); });
+    phiChecks.appendChild(row);
+  }
+}
+function buildUSliders(n){
+  uSliders.innerHTML=''; if(!S.u || S.u.length!==n) S.u = Array.from({length:n},()=>1);
+  for(let i=0;i<n;i++){
+    const c=viridisColor(n===1?0:i/(n-1));
+    const row=document.createElement('div'); row.className='slim';
+    row.innerHTML=`<span class="chip" style="background:${c.getStyle()}"></span>
+      ${vLabel(letter(i))}
+      <input type="range" min="-5" max="5" step="0.01" value="${S.u[i]}" data-i="${i}" style="flex:1">
+      <input type="number" class="value" step="0.01" value="${S.u[i]}" data-i="${i}">`;
+    const r=row.querySelector('input[type=range]');
+    const nbox=row.querySelector('input[type=number]');
+    r.addEventListener('input',e=>{ const k=+e.target.dataset.i; S.u[k]=+e.target.value; nbox.value=S.u[k]; update(); });
+    nbox.addEventListener('input',e=>{ const k=+e.target.dataset.i; S.u[k]=+e.target.value; r.value=S.u[k]; update(); });
+    uSliders.appendChild(row);
+  }
+}
+function buildScaledChecks(n){
+  scaledChecks.innerHTML=''; S.scaledVis = Array.from({length:n}, ()=>false);
+  for(let i=0;i<n;i++){
+    const c=viridisColor(n===1?0:i/(n-1));
+    const row=document.createElement('label'); row.className='toggle';
+      row.innerHTML=`<span class="chip" style="background:${c.getStyle()}"></span>
+        <input type="checkbox" data-i="${i}"> ${phiDotVLabel(letter(i))} `;
+    row.querySelector('input').addEventListener('change',e=>{ S.scaledVis[+e.target.dataset.i]=e.target.checked; update(); });
+    scaledChecks.appendChild(row);
+  }
+}
+function hookSumChecks(){
+  sumChecks.querySelectorAll('input[data-sum]').forEach(inp=>{
+    inp.addEventListener('change',e=>{
+      if(e.target.dataset.sum==='sumPhi') S.sumPhi=e.target.checked; else S.interp=e.target.checked; update();
+    });
+  });
+}
+showRef.addEventListener('change',e=>{ S.showRef=e.target.checked; update(); });
+showAxes.addEventListener('change',e=>{ S.showAxes=e.target.checked; update(); });
+/* ---------- Surface creation helpers ---------- */
+let rootGroup=new THREE.Group(); scene.add(rootGroup);
+let group=new THREE.Group(); rootGroup.add(group);
+let labelsGroup=new THREE.Group(); rootGroup.add(labelsGroup);
+let axesGroup=new THREE.Group(); rootGroup.add(axesGroup);
+function clearGroup(){ if(group){ rootGroup.remove(group); group.clear(); } group=new THREE.Group(); rootGroup.add(group); }
+function clearLabels(){ if(labelsGroup){ rootGroup.remove(labelsGroup); labelsGroup.clear(); } labelsGroup=new THREE.Group(); rootGroup.add(labelsGroup); }
+function clearAxes(){ if(axesGroup){ rootGroup.remove(axesGroup); axesGroup.clear(); } axesGroup=new THREE.Group(); rootGroup.add(axesGroup); }
+function makeMaterial(kind, i, n){
+  const base = viridisColor(n===1?0:i/(n-1));
+  if(kind==='phi') return new THREE.MeshStandardMaterial({color:base, transparent:true, opacity:0.85, side:THREE.DoubleSide});
+  if(kind==='scaled') return new THREE.MeshStandardMaterial({color:base, transparent:true, opacity:0.25, side:THREE.DoubleSide, wireframe:true});
+  if(kind==='sumPhi') return new THREE.MeshStandardMaterial({color:new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--sumphi').trim()||'#1b5e20'), transparent:true, opacity:0.9, side:THREE.DoubleSide});
+  if(kind==='ref') return new THREE.MeshStandardMaterial({color:new THREE.Color(0.5,0.5,0.55), transparent:true, opacity:0.35, side:THREE.DoubleSide});
+  // interp (u)
+  return new THREE.MeshStandardMaterial({color:new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--interp').trim()||'#c65100'), transparent:true, opacity:0.95, side:THREE.DoubleSide});
+}
+function labelSprite(text){
+  const canvas=document.createElement('canvas'); canvas.width=256; canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='rgba(255,255,255,0.95)'; ctx.fillRect(0,0,256,128);
+  ctx.strokeStyle='rgba(0,0,0,0.15)'; ctx.strokeRect(0,0,256,128);
+  ctx.fillStyle='#0e1a2b'; ctx.font='bold 64px Inter, system-ui, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(text,128,64);
+  const tex=new THREE.CanvasTexture(canvas); tex.anisotropy=8; tex.needsUpdate=true;
+  const mat=new THREE.SpriteMaterial({map:tex, transparent:true});
+  const spr=new THREE.Sprite(mat); spr.scale.set(0.45,0.22,1);
+  return spr;
+}
+function addNodeLabels(){
+  clearLabels();
+  const pts=nodeRefs(S.elem);
+  for(let i=0;i<pts.length;i++){
+    const [xi,eta]=pts[i];
+    const X = S.elem.startsWith('Tri') ? (xi*2-1) : xi;
+    const Z = S.elem.startsWith('Tri') ? (eta*2-1) : eta;
+    const spr=labelSprite(letter(i));
+    spr.position.set(X, 0.02, Z);
+    labelsGroup.add(spr);
+  }
+}
+function buildQuadMeshes(Nfunc){
+  const nx=50, ny=50;
+  const nNodes = nNodesOf(S.elem);
+  const XZ = (xi,eta)=>({X:xi, Z:eta});
+  function createMesh(heightFromN, mat){
+    const geom=new THREE.BufferGeometry();
+    const pos=[], idx=[];
+    for(let j=0;j<=ny;j++){
+      const eta=-1+2*j/ny;
+      for(let i=0;i<=nx;i++){
+        const xi=-1+2*i/nx;
+        const N=Nfunc(xi,eta);
+        const h = heightFromN(N);
+        const {X,Z}=XZ(xi,eta);
+        pos.push(X, h, Z);
+      }
+    }
+    for(let j=0;j<ny;j++){
+      for(let i=0;i<nx;i++){
+        const a=j*(nx+1)+i, b=a+1, c=a+(nx+1), d=c+1;
+        idx.push(a,b,c, b,d,c);
+      }
+    }
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+    geom.setIndex(idx);
+    geom.computeVertexNormals();
+    return new THREE.Mesh(geom, mat);
+  }
+  // Reference element (flat)
+  if(S.showRef){ const mat=makeMaterial('ref',0,nNodes); group.add(createMesh(()=>0, mat)); }
+  // Individual shape functions (phi_i)
+  S.phiVis.forEach((on,i)=>{ if(on){ const mat=makeMaterial('phi',i,nNodes); group.add(createMesh(N=>N[i], mat)); } });
+  // Scaled functions (phi_i * v_i)
+  S.scaledVis.forEach((on,i)=>{ if(on){ const mat=makeMaterial('scaled',i,nNodes); group.add(createMesh(N=>N[i]*S.u[i], mat)); } });
+  // Sum of phi_i
+  if(S.sumPhi){ const mat=makeMaterial('sumPhi',0,nNodes); group.add(createMesh(N=>N.reduce((a,b)=>a+b,0), mat)); }
+  // v(x)
+  if(S.interp){ const mat=makeMaterial('interp',0,nNodes); group.add(createMesh(N=>N.reduce((a,_,k)=>a+N[k]*S.u[k],0), mat)); }
+}
+function buildTriMeshes(Nfunc){
+  const n=50;
+  const nNodes = nNodesOf(S.elem);
+  function index(i,j){ return j*(n+1) - (j*(j-1))/2 + i; }
+  function createMesh(heightFromN, mat){
+    const totalVerts = (n+1)*(n+2)/2;
+    const pos=new Float32Array(totalVerts*3);
+    const idx=[];
+    for(let j=0;j<=n;j++){
+      for(let i=0;i<=n-j;i++){
+        const k=index(i,j);
+        const xi = i/n, eta = j/n;
+        const N = Nfunc(xi,eta);
+        const X = xi*2-1;      
+        const Z = eta*2-1;
+        const h = heightFromN(N);
+        pos[3*k  ]=X; pos[3*k+1]=h; pos[3*k+2]=Z;
+      }
+    }
+    for(let j=0;j<n;j++){
+      for(let i=0;i<n-j;i++){
+        const a=index(i,  j  );
+        const b=a+1;               
+        const c=index(i,  j+1);
+        idx.push(a,b,c);
+        if(i+1 <= n-(j+1)){
+          const d=index(i+1,j+1);
+          idx.push(b,d,c);
+        }
+      }
+    }
+    const geom=new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(pos,3));
+    geom.setIndex(idx);
+    geom.computeVertexNormals();
+    return new THREE.Mesh(geom, mat);
+  }
+  // Reference element (flat)
+  if(S.showRef){ const mat=makeMaterial('ref',0,nNodes); group.add(createMesh(()=>0, mat)); }
+  // Individual shape functions (phi_i)
+  S.phiVis.forEach((on,i)=>{ if(on){ const mat=makeMaterial('phi',i,nNodes); group.add(createMesh(N=>N[i], mat)); } });
+  // Scaled functions (phi_i * v_i)
+  S.scaledVis.forEach((on,i)=>{ if(on){ const mat=makeMaterial('scaled',i,nNodes); group.add(createMesh(N=>N[i]*S.u[i], mat)); } });
+  // Sum of phi_i
+  if(S.sumPhi){ const mat=makeMaterial('sumPhi',0,nNodes); group.add(createMesh(N=>N.reduce((a,b)=>a+b,0), mat)); }
+  // v(x)
+  if(S.interp){ const mat=makeMaterial('interp',0,nNodes); group.add(createMesh(N=>N.reduce((a,_,k)=>a+N[k]*S.u[k],0), mat)); }
+}
+/* ---------- Axes / Grid with ticks ---------- */
+function tickSprite(text){
+  const canvas=document.createElement('canvas'); canvas.width=256; canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='rgba(255,255,255,0.95)'; ctx.fillRect(0,0,256,128);
+  ctx.strokeStyle='rgba(0,0,0,0.12)'; ctx.strokeRect(0,0,256,128);
+  ctx.fillStyle='#0e1a2b'; ctx.font='bold 48px Inter, system-ui, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(text,128,64);
+  const tex=new THREE.CanvasTexture(canvas); tex.anisotropy=8; tex.needsUpdate=true;
+  const mat=new THREE.SpriteMaterial({map:tex, transparent:true});
+  const spr=new THREE.Sprite(mat); spr.scale.set(0.36,0.18,1);
+  return spr;
+}
+function rebuildAxes(){
+  clearAxes(); if(!S.showAxes) return;
+  // Helper to map [0,1] -> [-1,1] for the tri reference
+  const t2X = t => t*2 - 1;
+  if(!S.elem.startsWith('Tri')){
+    // ---- QUADS: keep your current square grid and ticks (-1..1) ----
+    const grid=new THREE.GridHelper(2, 8, 0x9db6d6, 0xc7d6ea);
+    grid.material.opacity=0.8; grid.material.transparent=true;
+    axesGroup.add(grid);
+    const matAxis = new THREE.LineBasicMaterial({color:0x2e8cff});
+    const xGeom=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-1,0,0), new THREE.Vector3(1,0,0)]);
+    const zGeom=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,-1), new THREE.Vector3(0,0,1)]);
+    axesGroup.add(new THREE.Line(xGeom,matAxis));
+    axesGroup.add(new THREE.Line(zGeom,matAxis));
+    const step=0.5, tick=0.03;
+    for(let t=-1; t<=1.0001; t+=step){
+      // x ticks (along z)
+      const g1=new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(t,0,-tick), new THREE.Vector3(t,0,tick)
+      ]);
+      axesGroup.add(new THREE.Line(g1, new THREE.LineBasicMaterial({color:0x63728a})));
+      const labX=tickSprite((Math.abs(t)<1e-6?0:t).toFixed(1)); labX.position.set(t,0.02, -0.09); axesGroup.add(labX);
+      // z ticks (along x)
+      const g2=new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-tick,0,t), new THREE.Vector3(tick,0,t)
+      ]);
+      axesGroup.add(new THREE.Line(g2, new THREE.LineBasicMaterial({color:0x63728a})));
+      const labZ=tickSprite((Math.abs(t)<1e-6?0:t).toFixed(1)); labZ.position.set( -0.09,0.02, t); axesGroup.add(labZ);
+    }
+    const xL=labelSprite('\u03BE'); xL.scale.set(0.32,0.16,1); xL.position.set(1.06,0.02,0); axesGroup.add(xL);
+    const zL=labelSprite('\u03B7'); zL.scale.set(0.32,0.16,1); zL.position.set(0,0.02,1.06); axesGroup.add(zL);
+    return;
+  }
+  // ---- TRIANGLES: draw a triangular reference with 0..1 ticks ----
+  // Triangle corners in viewer coords:
+  const A = new THREE.Vector3(t2X(0), 0, t2X(0)); // (xi,eta)=(0,0)
+  const B = new THREE.Vector3(t2X(1), 0, t2X(0)); // (1,0)
+  const C = new THREE.Vector3(t2X(0), 0, t2X(1)); // (0,1)
+  // Triangle outline
+  const triPts = [A, B, C, A];
+  const triGeom = new THREE.BufferGeometry().setFromPoints(triPts);
+  const triLine = new THREE.Line(triGeom, new THREE.LineBasicMaterial({color:0x8ea3c0, transparent:true, opacity:0.9}));
+  axesGroup.add(triLine);
+  // Axes along edges: xi-axis = AB, eta-axis = AC
+  const matAxis = new THREE.LineBasicMaterial({color:0x2e8cff});
+  const xiAxisGeom  = new THREE.BufferGeometry().setFromPoints([A, B]);
+  const etaAxisGeom = new THREE.BufferGeometry().setFromPoints([A, C]);
+  axesGroup.add(new THREE.Line(xiAxisGeom,  matAxis));
+  axesGroup.add(new THREE.Line(etaAxisGeom, matAxis));
+  // Ticks and labels at 0..1 (adjust step as you like)
+  const step=0.2;
+  const tickLen=0.04;  // length in viewer coords
+  // xi ticks along AB
+  for(let t=0; t<=1.0001; t+=step){
+    const X = t2X(t), Z = t2X(0);
+    // small tick perpendicular to AB (upwards into the triangle)
+    const p1 = new THREE.Vector3(X, 0, Z);
+    const p2 = new THREE.Vector3(X, 0, Z + tickLen);
+    const gTick = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+    axesGroup.add(new THREE.Line(gTick, new THREE.LineBasicMaterial({color:0x63728a})));
+    const lab = tickSprite(t.toFixed(1));
+    lab.position.set(X, 0.02, Z - 0.08);
+    axesGroup.add(lab);
+  }
+  // eta ticks along AC
+  for(let t=0; t<=1.0001; t+=step){
+    const X = t2X(0), Z = t2X(t);
+    // small tick perpendicular to AC (to the right into the triangle)
+    const p1 = new THREE.Vector3(X, 0, Z);
+    const p2 = new THREE.Vector3(X + tickLen, 0, Z);
+    const gTick = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+    axesGroup.add(new THREE.Line(gTick, new THREE.LineBasicMaterial({color:0x63728a})));
+    const lab = tickSprite(t.toFixed(1));
+    lab.position.set(X - 0.08, 0.02, Z);
+    axesGroup.add(lab);
+  }
+  // Axis labels near ends
+  const xL=labelSprite('\u03BE'); xL.scale.set(0.32,0.16,1); xL.position.set(t2X(1.05),0.02,t2X(0)); axesGroup.add(xL);
+  const zL=labelSprite('\u03B7'); zL.scale.set(0.32,0.16,1); zL.position.set(t2X(0),0.02,t2X(1.05)); axesGroup.add(zL);
+}
+/* ---------- Node labels + preview ---------- */
+function drawPreview(elem){
+  const pts=nodeRefs(elem);
+  pctx.clearRect(0,0,prevCanvas.width,prevCanvas.height);
+  // frame
+  pctx.fillStyle='#ffffff'; pctx.fillRect(0,0,prevCanvas.width,prevCanvas.height);
+  pctx.strokeStyle='#d9e1ee'; pctx.strokeRect(0,0,prevCanvas.width,prevCanvas.height);
+  // transform helper
+  const W=prevCanvas.width, H=prevCanvas.height;
+  const toXY=(xi,eta)=>{
+    const X = elem.startsWith('Tri') ? (xi*2-1) : xi;
+    const Z = elem.startsWith('Tri') ? (eta*2-1) : eta;
+    return [ (X+1)*0.5* (W-30) + 15, (1-(Z+1)*0.5)* (H-30) + 15 ];
+  };
+  // draw outline
+  pctx.lineWidth=2; pctx.strokeStyle='#8ea3c0'; pctx.beginPath();
+  if(elem.startsWith('Quad')){
+    const outline=[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]];
+    outline.forEach(([xi,eta],k)=>{ const [x,y]=toXY(xi,eta); if(k===0) pctx.moveTo(x,y); else pctx.lineTo(x,y); });
+  } else {
+    const outline=[[0,0],[0,1],[1,0],[0,0]];
+    outline.forEach(([xi,eta],k)=>{ const [x,y]=toXY(xi,eta); if(k===0) pctx.moveTo(x,y); else pctx.lineTo(x,y); });
+  }
+  pctx.stroke();
+  // nodes
+  for(let i=0;i<pts.length;i++){
+    const [xi,eta]=pts[i]; const [x,y]=toXY(xi,eta);
+    pctx.fillStyle='#0e1a2b'; pctx.beginPath(); pctx.arc(x,y,4,0,Math.PI*2); pctx.fill();
+    pctx.fillStyle='#2e8cff'; pctx.font='12px Inter,system-ui,sans-serif'; pctx.textAlign='left'; pctx.textBaseline='middle';
+    pctx.fillText(letter(i), x+6, y);
+  }
+}
+/* ---------- Build / Update + camera fit ---------- */
+function setElement(val){
+  S.elem=val; const n=nNodesOf(S.elem);
+  buildPhiChecks(n); buildUSliders(n); buildScaledChecks(n);
+  update({fit:true});
+}
+function build(){
+  clearGroup();
+  const Nf=NfuncOf(S.elem);
+  if(S.elem.startsWith('Quad')) buildQuadMeshes(Nf); else buildTriMeshes(Nf);
+  rebuildAxes();
+  addNodeLabels();
+  drawPreview(S.elem);
+}
+function fitScene(){
+  // Fit camera to current group contents
+  const box=new THREE.Box3().setFromObject(rootGroup);
+  const sphere=box.getBoundingSphere(new THREE.Sphere());
+  const center=sphere.center; const radius=Math.max(sphere.radius, 0.6);
+  controls.target.copy(center);
+  const fov = camera.fov * Math.PI/180;
+  const dist = radius / Math.sin(fov/2) * 1.2; // margin
+  const dir = new THREE.Vector3(1,1,1).normalize();
+  camera.position.copy(center.clone().add(dir.multiplyScalar(dist)));
+  camera.near = dist/20; camera.far = dist*20; camera.updateProjectionMatrix();
+  controls.update();
+}
+function update(opts={}){
+  build();
+  if(opts.fit) fitScene();
+}
+/* ---------- Minimal self-tests (won't break UI) ---------- */
+function selfTest(){
+  try{
+    console.group('%cSelf-test','color:#2e8cff;font-weight:bold');
+    console.assert(nNodesOf('Quad4')===4,'Quad4 should have 4 nodes');
+    console.assert(nNodesOf('Tri3')===3,'Tri3 should have 3 nodes');
+    // Partition of unity spot checks
+    const Nq=N_quad4(0.2,-0.3).reduce((a,b)=>a+b,0);
+    console.assert(Math.abs(Nq-1)<1e-12,'Quad4 sum N = 1');
+    const Nt=N_tri3(0.25,0.5).reduce((a,b)=>a+b,0);
+    console.assert(Math.abs(Nt-1)<1e-12,'Tri3 sum N = 1');
+    console.groupEnd();
+  }catch(e){ console.warn('Self-test failed:', e); }
+}
+/* ---------- Events ---------- */
+buildDropdown();
+sumChecks && sumChecks.querySelectorAll('input[data-sum]').forEach(inp=>{
+  inp.addEventListener('change',e=>{
+    if(e.target.dataset.sum==='sumPhi') S.sumPhi=e.target.checked; else S.interp=e.target.checked; update();
+  });
+});
+document.getElementById('resetBtn').addEventListener('click',()=>fitScene());
+document.getElementById('snapBtn').addEventListener('click',()=>{
+  renderer.render(scene,camera);
+  const a=document.createElement('a'); a.download='shape_surface.png'; a.href=renderer.domElement.toDataURL(); a.click();
+});
+/* ---------- Animate ---------- */
+function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene,camera); }
+/* ---------- Init ---------- */
+function initialBuild(){
+  resize();
+  // initialize dropdown UI state
+  elemLabel.textContent = ELEMENTS.find(e=>e.value===S.elem).label;
+  setElement(S.elem);
+  selfTest();
+  animate();
+}
+initialBuild();
+</script>
+</body>
+</html>

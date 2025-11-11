@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Shape Functions Lab &mdash; Immersive Intro</title>
+<style>
+ :root{
+  --bg:#040b1d;
+  --panel:#ffffff;
+  --panel2:#f0f3f8;
+  --ink:#0e1a2b;
+  --muted:#63728a;
+  --line:#d9e1ee;
+  --accent:#2e8cff;
+ }
+ *{box-sizing:border-box}
+ html,body{height:100%}
+ body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,Segoe UI,Roboto,Ubuntu,Cantarell}
+ .intro-scene{
+  position:fixed;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+  background:radial-gradient(circle at 20% 20%,rgba(46,140,255,0.4),rgba(4,11,29,0.95));
+  color:#fdfdff;
+  z-index:9999;
+  transition:opacity .6s ease,transform .6s ease;
+ }
+ .intro-scene.fade-out{
+  opacity:0;
+  transform:scale(1.02);
+  pointer-events:none;
+ }
+ .intro-scene::before,
+ .intro-scene::after{
+  content:"";
+  position:absolute;
+  width:120%;
+  height:120%;
+  background:conic-gradient(from 90deg,rgba(46,140,255,.15),rgba(255,255,255,.05),rgba(46,140,255,.25));
+  filter:blur(40px);
+  animation:spin 18s linear infinite;
+  opacity:0.8;
+ }
+ .intro-scene::after{
+  animation-duration:26s;
+  animation-direction:reverse;
+  mix-blend-mode:screen;
+ }
+ @keyframes spin{to{transform:rotate(360deg);}}
+ .intro-rings span{
+  position:absolute;
+  display:block;
+  border:1px solid rgba(255,255,255,0.2);
+  border-radius:50%;
+  animation:pulse 6s cubic-bezier(.4,.0,.2,1) infinite;
+ }
+ .intro-rings span:nth-child(1){width:160vmin;height:160vmin;animation-delay:-1s;}
+ .intro-rings span:nth-child(2){width:120vmin;height:120vmin;animation-delay:-2s;}
+ .intro-rings span:nth-child(3){width:80vmin;height:80vmin;animation-delay:-3s;}
+ @keyframes pulse{0%,100%{opacity:.1;transform:scale(.95);}50%{opacity:.45;transform:scale(1);}}
+ .intro-content{
+  position:relative;
+  text-align:center;
+  max-width:640px;
+  padding:40px;
+  backdrop-filter:blur(20px);
+  background:rgba(9,14,31,0.35);
+  border:1px solid rgba(255,255,255,0.15);
+  border-radius:28px;
+  box-shadow:0 30px 120px rgba(0,0,0,0.55);
+  z-index:2;
+ }
+ .intro-logos{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:18px;
+  margin-bottom:18px;
+  flex-wrap:wrap;
+ }
+ .intro-logos img{
+  height:54px;
+  width:auto;
+  filter:drop-shadow(0 6px 18px rgba(0,0,0,0.35));
+  opacity:0.92;
+ }
+ .intro-badge{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  font-size:12px;
+  text-transform:uppercase;
+  letter-spacing:2px;
+  color:rgba(255,255,255,0.85);
+  border:1px solid rgba(255,255,255,0.3);
+  border-radius:999px;
+  padding:6px 16px;
+  margin-bottom:16px;
+ }
+ .intro-title{margin:0;font-size:42px;letter-spacing:1px;}
+ .intro-line{
+  margin:12px 0;
+  font-size:17px;
+  color:rgba(255,255,255,0.85);
+  opacity:0;
+  transform:translateY(12px);
+ }
+ .intro-line.show{opacity:1;transform:translateY(0);transition:opacity .45s ease,transform .45s ease;}
+ .intro-progress{margin:26px auto 0;width:260px;height:6px;border-radius:999px;background:rgba(255,255,255,0.15);overflow:hidden;}
+ .intro-progress .bar{width:0;height:100%;background:linear-gradient(90deg,#55d8ff,#7c5dff,#ff7df8);animation:progressFill 5s ease forwards;}
+ @keyframes progressFill{to{width:100%;}}
+ .skip-btn{margin-top:18px;background:transparent;border:1px solid rgba(255,255,255,0.35);color:#fff;padding:6px 18px;border-radius:999px;cursor:pointer;font-size:12px;letter-spacing:.05em;transition:background .2s;}
+ .skip-btn:hover{background:rgba(255,255,255,0.12);}
+ .app-shell{min-height:100%;opacity:0;pointer-events:none;transition:opacity .45s ease;}
+ .app-shell.ready{opacity:1;pointer-events:auto;}
+ header{padding:14px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--panel2) 0%, var(--panel) 100%);}
+ header h1{margin:0;font-size:18px}
+ header .bar{display:flex;gap:10px;align-items:center;margin-top:8px}
+ .btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:6px 12px;border-radius:10px;cursor:pointer;font-weight:600;font-size:12px;transition:background .2s,color .2s,border-color .2s;}
+ .btn.active{background:var(--accent);color:#fff;border-color:#1973e8;}
+ .wrap{height:calc(100vh - 72px);}
+ .frame{width:100%;height:100%;border:0;display:none;background:var(--bg);opacity:0;transition:opacity .25s;}
+ .frame.show{display:block;opacity:1;}
+</style>
+</head>
+<body>
+<div id="introScene" class="intro-scene">
+ <div class="intro-rings">
+  <span></span>
+  <span></span>
+  <span></span>
+ </div>
+ <div class="intro-content">
+  <div class="intro-logos">
+   <img src="logo_isd_en.png" alt="ISD Institute logo" loading="lazy">
+   <img src="Siegel_TU_Braunschweig_transparent.svg.png" alt="TU Braunschweig logo" loading="lazy">
+  </div>
+  <div class="intro-badge">Finite Elements &mdash; Live</div>
+  <h1 class="intro-title">Shape Functions Lab</h1>
+  <p class="intro-line line1">Interactive workspace to compare 1D/2D shape functions—tweak nodal values, view reference & scaled bases, and watch the interpolated field update in real time.</p>
+  <div class="intro-progress"><div class="bar"></div></div>
+  <button id="skipIntro" class="skip-btn" type="button">Skip intro</button>
+ </div>
+</div>
+
+<div id="appShell" class="app-shell">
+ <header>
+  <h1>Shape Functions Lab &mdash; Toggle Views</h1>
+  <div class="bar">
+   <button id="btn1dRef" class="btn active" type="button">1D Reference</button>
+   <button id="btn1dMesh" class="btn" type="button">1D Mesh</button>
+   <button id="btn2dRef" class="btn" type="button">2D Reference</button>
+  </div>
+ </header>
+ <div class="wrap">
+  <iframe id="frame1dRef" class="frame show" src="shape_1d.html" title="1D Reference"></iframe>
+  <iframe id="frame1dMesh" class="frame" src="shape_1d_mesh.html" title="1D Mesh"></iframe>
+  <iframe id="frame2dRef" class="frame" src="shape_2d.html" title="2D Reference"></iframe>
+ </div>
+</div>
+
+<script>
+const introScene=document.getElementById('introScene');
+const appShell=document.getElementById('appShell');
+const skipBtn=document.getElementById('skipIntro');
+const revealDelay=5000;
+let revealTimer=null;
+let appReady=false;
+
+function showLines(){
+ setTimeout(()=>document.querySelector('.line1').classList.add('show'),400);
+ setTimeout(()=>document.querySelector('.line2').classList.add('show'),1200);
+}
+
+function playIntroTone(){
+ try{
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const osc=ctx.createOscillator();
+  const gain=ctx.createGain();
+  osc.type='sawtooth';
+  osc.frequency.setValueAtTime(280,ctx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(520,ctx.currentTime+1.8);
+  gain.gain.setValueAtTime(0,ctx.currentTime);
+  gain.gain.linearRampToValueAtTime(0.25,ctx.currentTime+0.4);
+  gain.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+1.9);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime+2);
+ }catch(e){
+  console.warn('Intro audio skipped:',e);
+ }
+}
+
+function revealApp(){
+ if(appReady) return;
+ appReady=true;
+ introScene.classList.add('fade-out');
+ appShell.classList.add('ready');
+ setTimeout(()=>introScene.remove(),800);
+ initMainUI();
+}
+
+function initMainUI(){
+ const frames={
+  '1d-ref':document.getElementById('frame1dRef'),
+  '1d-mesh':document.getElementById('frame1dMesh'),
+  '2d-ref':document.getElementById('frame2dRef')
+ };
+ const buttons={
+  '1d-ref':document.getElementById('btn1dRef'),
+  '1d-mesh':document.getElementById('btn1dMesh'),
+  '2d-ref':document.getElementById('btn2dRef')
+ };
+ function show(which){
+  Object.entries(frames).forEach(([key,frame])=>{
+   if(key===which) frame.classList.add('show'); else frame.classList.remove('show');
+  });
+  Object.entries(buttons).forEach(([key,btn])=>{
+   if(key===which) btn.classList.add('active'); else btn.classList.remove('active');
+  });
+ }
+ buttons['1d-ref'].addEventListener('click',()=>show('1d-ref'));
+ buttons['1d-mesh'].addEventListener('click',()=>show('1d-mesh'));
+ buttons['2d-ref'].addEventListener('click',()=>show('2d-ref'));
+ function resizeFrames(){
+  const wrap=document.querySelector('.wrap');
+  const h=window.innerHeight - document.querySelector('header').offsetHeight;
+  wrap.style.height=h+'px';
+ }
+ window.addEventListener('resize',resizeFrames);
+ resizeFrames();
+}
+
+skipBtn.addEventListener('click',revealApp);
+showLines();
+playIntroTone();
+revealTimer=setTimeout(revealApp,revealDelay);
+</script>
+</body>
+</html>
